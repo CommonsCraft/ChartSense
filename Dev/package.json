@@ -1,0 +1,23 @@
+{
+  "name": "chartsense",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first, zero-telemetry accessible SVG chart builder, paired HTML data table generator, and Web Audio sonification PWA by CommonsCraft Software.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"tests/**/*.mjs\" \"public/sw.js\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"tests/**/*.mjs\" \"public/sw.js\""
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.8"
+  }
+}

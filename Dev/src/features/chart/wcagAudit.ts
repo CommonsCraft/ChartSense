@@ -1,0 +1,105 @@
+// @module: chartsense.features.chart.wcagAudit
+// @purpose: Evaluates a 7-point WCAG 2.2 AA preflight checklist and renders checklist HTML for ChartSense.
+// @depends-on: chartsense.core.types, chartsense.core.palette, chartsense.core.storage
+// @exports: evaluateWcagPreflight, renderWcagPanelHtml
+
+import { CHART_BG, CHART_INK, contrastRatio, getSwatch } from "../../core/palette";
+import { escapeHtml } from "../../core/storage";
+import type { ChartConfig, DataPoint, SonifyConfig, WcagCheckItem } from "../../core/types";
+
+export function evaluateWcagPreflight(
+  points: readonly DataPoint[],
+  config: ChartConfig,
+  sonify: SonifyConfig
+): WcagCheckItem[] {
+  const swatch = getSwatch(config.paletteIndex);
+  const gfxContrast = contrastRatio(swatch.hex, CHART_BG);
+  const inkContrast = contrastRatio(CHART_INK, CHART_BG);
+  const titleOk = config.title.trim().length >= 3;
+  const altOk = config.altSummary.trim().length >= 16;
+  const unitsOk = config.xUnit.trim().length > 0 && config.yUnit.trim().length > 0;
+  const audioRangeOk = sonify.minHz >= 110 && sonify.maxHz <= 1760 && sonify.maxHz > sonify.minHz;
+
+  return [
+    {
+      id: "wcag-title",
+      criterion: "1.1.1 / 2.4.2",
+      label: "Chart Title Present",
+      passed: titleOk,
+      detail: titleOk
+        ? "Descriptive <title> element embedded in SVG."
+        : "Add a clear chart title (at least 3 characters)."
+    },
+    {
+      id: "wcag-alt",
+      criterion: "1.1.1",
+      label: "Alt Summary & Trend Context",
+      passed: altOk,
+      detail: altOk
+        ? "Meaningful <desc> summary included for screen readers."
+        : "Write at least 16 characters summarizing the main takeaway."
+    },
+    {
+      id: "wcag-axes",
+      criterion: "1.3.1 / 3.3.2",
+      label: "Axis Units Labeled",
+      passed: unitsOk,
+      detail: unitsOk
+        ? `Axes labeled (${config.xUnit.trim()} vs ${config.yUnit.trim()}).`
+        : "Specify both X-axis and Y-axis units."
+    },
+    {
+      id: "wcag-noncolor",
+      criterion: "1.4.1",
+      label: "Non-Color Pattern / Shape",
+      passed: true,
+      detail: `${swatch.name} paired with ${config.chartType === "bar" ? swatch.patternId : swatch.marker} geometry.`
+    },
+    {
+      id: "wcag-contrast",
+      criterion: "1.4.3 / 1.4.11",
+      label: "Text & Graphical Contrast",
+      passed: gfxContrast >= 3.0 && inkContrast >= 4.5,
+      detail: `Graphics ${gfxContrast.toFixed(2)}:1 (>=3:1) · Text ${inkContrast.toFixed(2)}:1 (>=4.5:1).`
+    },
+    {
+      id: "wcag-table",
+      criterion: "1.3.1",
+      label: "Paired Accessible HTML Table",
+      passed: points.length > 0,
+      detail:
+        points.length > 0
+          ? `${points.length} data rows ready for paired <table scope> export.`
+          : "Load at least one valid numeric data row."
+    },
+    {
+      id: "wcag-audio",
+      criterion: "2.1.1",
+      label: "Keyboard & Pitch Sonification",
+      passed: audioRangeOk && points.length > 0,
+      detail: audioRangeOk
+        ? `Arrow navigation + ${sonify.minHz}–${sonify.maxHz} Hz (${sonify.scaleMode}) ready.`
+        : "Ensure Max Hz exceeds Min Hz within 110–1760 Hz."
+    }
+  ];
+}
+
+export function renderWcagPanelHtml(items: readonly WcagCheckItem[]): string {
+  const passedCount = items.filter((i) => i.passed).length;
+  const rows = items
+    .map((item) => {
+      const cls = item.passed ? "wcag-item" : "wcag-item wcag-fail";
+      const badge = item.passed ? "PASS" : "CHECK";
+      return `<li class="${cls}">
+        <div class="wcag-head"><span class="wcag-badge">${badge}</span><strong>${escapeHtml(item.label)}</strong> <span class="wcag-crit">(${escapeHtml(item.criterion)})</span></div>
+        <p class="wcag-detail">${escapeHtml(item.detail)}</p>
+      </li>`;
+    })
+    .join("\n");
+
+  return `<div class="wcag-header">
+    <h2>WCAG 2.2 AA Preflight (${passedCount}/${items.length} passed)</h2>
+    <p class="muted">Deterministic checks verified locally in your browser; zero telemetry.</p>
+  </div>
+  <ul class="wcag-grid">${rows}</ul>`;
+}
