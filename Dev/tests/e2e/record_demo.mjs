@@ -73,25 +73,39 @@ async function main() {
     });
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "networkidle" });
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(900);
 
-    await page.locator("#chart-stage").scrollIntoViewIfNeeded();
+    const centerChart = async () => {
+      await page.evaluate(() => {
+        const el = document.getElementById("chart-stage");
+        if (el) el.scrollIntoView({ block: "center", behavior: "instant" });
+      });
+    };
+
+    await centerChart();
     await page.locator("#chart-stage").focus();
     for (let i = 0; i < 4; i += 1) {
       await page.keyboard.press("ArrowRight");
-      await page.waitForTimeout(650);
+      await page.waitForTimeout(550);
     }
 
     await page.selectOption("#select-sample", "town-solar");
     await page.click("#btn-load-sample");
-    await page.waitForTimeout(1200);
+    await centerChart();
+    await page.locator("#chart-stage").focus();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(600);
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(900);
 
     await page.selectOption("#select-sample", "park-shade");
     await page.click("#btn-load-sample");
-    await page.waitForTimeout(1200);
+    await page.selectOption("#select-palette", "2");
+    await centerChart();
+    await page.waitForTimeout(1300);
 
     await page.locator("#wcag-panel").scrollIntoViewIfNeeded();
-    await page.waitForTimeout(1400);
+    await page.waitForTimeout(1100);
 
     const video = page.video();
     await context.close();
