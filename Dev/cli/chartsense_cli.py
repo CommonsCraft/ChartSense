@@ -1,33 +1,34 @@
 #!/usr/bin/env python3
 # @module: chartsense.cli.chartsense_cli
-# @purpose: Zero-dependency cross-platform CSV/TSV/JSON to accessible SVG + WCAG HTML generator and auditor.
-# @depends-on: argparse, csv, html, json, pathlib, re, sys, dataclasses
-# @exports: parse_numeric, load_points, compute_summary, build_svg, build_html, evaluate_audit, main
-"""Zero-telemetry ChartSense CLI for Windows and Linux."""
+# @purpose: Zero-dependency cross-platform CSV/TSV/JSON to themed multi-series accessible SVG + WCAG HTML CLI.
+# @depends-on: argparse, csv, json, pathlib, re, sys, dataclasses, chartsense_render
+# @exports: parse_numeric, load_points, load_multi_series, compute_summary, build_svg, build_html, evaluate_audit, main
+"""Zero-telemetry ChartSense CLI v0.2.0 for Windows and Linux."""
 
 from __future__ import annotations
 
 import argparse
 import csv
-import html
 import json
 import re
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from chartsense_render import (
+    THEME_SPECS,
+    CliPoint,
+    CliSeries,
+    contrast_ratio,
+    render_html_bundle,
+    render_svg_chart,
+)
+
 MAX_ROWS = 5000
-OKABE_ITO = ("#0072B2", "#D55E00", "#007B5A", "#9E4F7E", "#A66300")
-
-
-@dataclass(slots=True, frozen=True)
-class CliPoint:
-    """Single numeric point extracted from CSV/TSV input."""
-
-    index: int
-    label: str
-    value: float
+MAX_SERIES = 5
+SORT_CHOICES = ("source", "label-asc", "label-desc", "value-asc", "value-desc")
+THEME_CHOICES = ("light", "dark-hc", "print-mono")
 
 
 def parse_numeric(raw: str) -> float | None:
@@ -44,14 +45,29 @@ def _detect_delimiter(text: str) -> str:
     return "\t" if first.count("\t") > first.count(",") else ","
 
 
-def load_points(
+def _normalize_cols(headers_len: int, x_col: int, y_cols: list[int]) -> list[int]:
+    result: list[int] = []
+    for col in y_cols:
+        if 0 <= col < headers_len and col != x_col and col not in result:
+            result.append(col)
+            if len(result) >= MAX_SERIES:
+                break
+    if not result and headers_len > 0:
+        fallback = 1 if headers_len > 1 and x_col == 0 else 0
+        result.append(fallback)
+    return result
+
+
+def load_multi_series(
     path: Path,
     x_col: int = 0,
-    y_col: int = 1,
-) -> tuple[list[str], list[CliPoint], dict[str, Any]]:
-    """Load CSV, TSV, or .chartsense.json into headers, points, and metadata."""
+    y_cols: list[int] | None = None,
+    sort_mode: str = "source",
+) -> tuple[list[str], list[str], list[CliSeries], dict[str, Any]]:
+    """Load CSV, TSV, or .chartsense.json into headers, categories, series, and metadata."""
     text = path.read_text(encoding="utf-8-sig")
     meta: dict[str, Any] = {}
+    chosen_y = list(y_cols) if y_cols else [1]
     if path.suffix.lower() == ".json":
         payload = json.loads(text)
         raw_csv = str(payload.get("rawCsv", ""))
@@ -59,7 +75,12 @@ def load_points(
         if isinstance(cfg, dict):
             meta = cfg
             x_col = int(cfg.get("xCol", x_col))
-            y_col = int(cfg.get("yCol", y_col))
+            if y_cols is None:
+                primary = int(cfg.get("yCol", 1))
+                extras = [
+                    int(c) for c in cfg.get("extraYCols", []) if isinstance(c, int)
+                ]
+                chosen_y = [primary, *extras]
         text = raw_csv
 
     delim = _detect_delimiter(text)
@@ -69,24 +90,60 @@ def load_points(
         if any(c.strip() for c in r)
     ]
     if not rows:
-        return [], [], meta
+        return [], [], [], meta
     headers = [c.strip() or f"Column {i + 1}" for i, c in enumerate(rows[0])]
-    points: list[CliPoint] = []
+    active_cols = _normalize_cols(len(headers), x_col, chosen_y)
+    primary_col = active_cols[0]
+
+    aligned: list[tuple[str, float, list[float | None]]] = []
     for raw_row in rows[1 : MAX_ROWS + 1]:
-        if y_col >= len(raw_row):
+        if primary_col >= len(raw_row):
             continue
-        val = parse_numeric(raw_row[y_col])
-        if val is None:
+        p_val = parse_numeric(raw_row[primary_col])
+        if p_val is None:
             continue
         label = (
-            raw_row[x_col].strip() if x_col < len(raw_row) else f"Row {len(points) + 1}"
+            raw_row[x_col].strip()
+            if x_col < len(raw_row)
+            else f"Row {len(aligned) + 1}"
         )
-        points.append(
-            CliPoint(
-                index=len(points), label=label or f"Row {len(points) + 1}", value=val
-            )
+        vals = [
+            parse_numeric(raw_row[c]) if c < len(raw_row) else None for c in active_cols
+        ]
+        aligned.append((label or f"Row {len(aligned) + 1}", p_val, vals))
+
+    eff_sort = (
+        sort_mode if sort_mode != "source" else str(meta.get("sortMode", "source"))
+    )
+    if eff_sort == "label-asc":
+        aligned.sort(key=lambda r: r[0].lower())
+    elif eff_sort == "label-desc":
+        aligned.sort(key=lambda r: r[0].lower(), reverse=True)
+    elif eff_sort == "value-asc":
+        aligned.sort(key=lambda r: r[1])
+    elif eff_sort == "value-desc":
+        aligned.sort(key=lambda r: r[1], reverse=True)
+
+    categories = [r[0] for r in aligned]
+    series_list: list[CliSeries] = []
+    for s_idx, col_idx in enumerate(active_cols):
+        pts = [
+            CliPoint(index=r_idx, label=row[0], value=row[2][s_idx])
+            for r_idx, row in enumerate(aligned)
+            if row[2][s_idx] is not None
+        ]
+        series_list.append(
+            CliSeries(col_index=col_idx, name=headers[col_idx], points=pts)
         )
-    return headers, points, meta
+    return headers, categories, series_list, meta
+
+
+def load_points(
+    path: Path, x_col: int = 0, y_col: int = 1
+) -> tuple[list[str], list[CliPoint], dict[str, Any]]:
+    """Backward-compatible single-series loader returning headers, points, and metadata."""
+    headers, _, series_list, meta = load_multi_series(path, x_col, [y_col])
+    return headers, (series_list[0].points if series_list else []), meta
 
 
 def compute_summary(points: list[CliPoint], y_unit: str) -> dict[str, Any]:
@@ -98,9 +155,7 @@ def compute_summary(points: list[CliPoint], y_unit: str) -> dict[str, Any]:
             "sentence": "No valid numeric rows found.",
         }
     vals = [p.value for p in points]
-    low = min(vals)
-    high = max(vals)
-    mean = sum(vals) / len(vals)
+    low, high, mean = min(vals), max(vals), sum(vals) / len(vals)
     span = max(abs(high - low), 1e-9)
     delta = vals[-1] - vals[0]
     direction = (
@@ -130,79 +185,16 @@ def build_svg(
     alt: str,
     x_unit: str,
     y_unit: str,
+    theme: str = "light",
 ) -> str:
-    """Build accessible standalone SVG with role=img, title, desc, and pattern fills."""
-    w, h, pad_l, pad_r, pad_t, pad_b = 760, 420, 76, 28, 66, 74
-    safe_title = html.escape(title or "Untitled Chart", quote=True)
-    safe_alt = html.escape(alt or "Accessible data chart.", quote=True)
-    color = OKABE_ITO[0]
-    if not points:
-        return (
-            f'<svg xmlns="http://www.w3.org/2000/svg" role="img" '
-            f'aria-labelledby="cs-title cs-desc" viewBox="0 0 {w} {h}">'
-            f'<title id="cs-title">{safe_title}</title><desc id="cs-desc">{safe_alt}</desc>'
-            f'<rect width="{w}" height="{h}" fill="#ffffff" /></svg>'
-        )
-
-    plot_w, plot_h = w - pad_l - pad_r, h - pad_t - pad_b
-    vals = [p.value for p in points]
-    min_y = min(0.0, min(vals)) if chart_type == "bar" else min(vals)
-    max_y = max(vals) if max(vals) != min_y else min_y + 1.0
-    zero_y = (
-        pad_t
-        + plot_h
-        - ((max(min_y, min(max_y, 0.0)) - min_y) / (max_y - min_y)) * plot_h
+    """Backward-compatible single-series SVG builder wrapper."""
+    cats = [p.label for p in points]
+    s_list = (
+        [CliSeries(col_index=1, name=y_unit or "Value", points=points)]
+        if points
+        else []
     )
-
-    marks: list[str] = []
-    line_pts: list[str] = []
-    step = plot_w / len(points)
-    bar_w = max(8.0, min(54.0, step * 0.66))
-    for i, pt in enumerate(points):
-        cx = (
-            pad_l + step * i + step / 2
-            if chart_type == "bar"
-            else (
-                pad_l + plot_w / 2
-                if len(points) == 1
-                else pad_l + (i / (len(points) - 1)) * plot_w
-            )
-        )
-        cy = pad_t + plot_h - ((pt.value - min_y) / (max_y - min_y)) * plot_h
-        lbl = html.escape(pt.label, quote=True)
-        if chart_type == "bar":
-            top_y, bh = min(cy, zero_y), max(3.0, abs(zero_y - cy))
-            marks.append(
-                f'<rect x="{cx - bar_w / 2:.1f}" y="{top_y:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" rx="3" fill="url(#pat-diag)" stroke="#004B76" stroke-width="1.5" aria-label="{lbl}: {pt.value:g}" />'
-            )
-        else:
-            line_pts.append(f"{cx:.1f},{cy:.1f}")
-            marks.append(
-                f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="5.5" fill="{color}" stroke="#ffffff" stroke-width="2" aria-label="{lbl}: {pt.value:g}" />'
-            )
-
-    poly = (
-        f'<polyline fill="none" stroke="{color}" stroke-width="3" points="{" ".join(line_pts)}" />'
-        if chart_type == "line" and len(line_pts) > 1
-        else ""
-    )
-    return "\n".join(
-        [
-            f'<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="cs-title cs-desc" viewBox="0 0 {w} {h}">',
-            f'  <title id="cs-title">{safe_title}</title>',
-            f'  <desc id="cs-desc">{safe_alt}</desc>',
-            '  <defs><pattern id="pat-diag" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#0072B2" /><line x1="0" y1="0" x2="0" y2="10" stroke="#004B76" stroke-width="3" /></pattern></defs>',
-            f'  <rect width="{w}" height="{h}" fill="#ffffff" />',
-            f'  <text x="{pad_l}" y="28" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#111827">{safe_title}</text>',
-            f'  <line x1="{pad_l}" y1="{pad_t}" x2="{pad_l}" y2="{h - pad_b}" stroke="#111827" stroke-width="1.5" />',
-            f'  <line x1="{pad_l}" y1="{h - pad_b}" x2="{w - pad_r}" y2="{h - pad_b}" stroke="#111827" stroke-width="1.5" />',
-            f"  {poly}",
-            f"  {' '.join(marks)}",
-            f'  <text x="{pad_l + plot_w / 2:.1f}" y="{h - 16}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#111827">{html.escape(x_unit or "Category", quote=True)}</text>',
-            f'  <text x="18" y="{pad_t + plot_h / 2:.1f}" transform="rotate(-90 18 {pad_t + plot_h / 2:.1f})" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#111827">{html.escape(y_unit or "Value", quote=True)}</text>',
-            "</svg>",
-        ]
-    )
+    return render_svg_chart(cats, s_list, chart_type, title, alt, x_unit, y_unit, theme)
 
 
 def build_html(
@@ -213,38 +205,40 @@ def build_html(
     x_unit: str,
     y_unit: str,
     summary: dict[str, Any],
+    theme: str = "light",
 ) -> str:
-    """Build self-contained accessible HTML bundle with paired table and AS-IS footer."""
-    rows_html = "\n".join(
-        f'<tr><th scope="row">{html.escape(p.label, quote=True)}</th><td>{p.value:g}</td></tr>'
-        for p in points
+    """Backward-compatible single-series HTML bundle wrapper."""
+    cats = [p.label for p in points]
+    s_list = (
+        [CliSeries(col_index=1, name=y_unit or "Value", points=points)]
+        if points
+        else []
     )
-    safe_title = html.escape(title or "Accessible Chart", quote=True)
-    safe_alt = html.escape(alt or str(summary.get("sentence", "")), quote=True)
-    return "\n".join(
-        [
-            "<!doctype html>",
-            '<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />',
-            f"<title>{safe_title}</title>",
-            "<style>body{font-family:system-ui,sans-serif;max-width:820px;margin:2rem auto;padding:0 1rem;color:#111827}figure{margin:0;border:1px solid #cbd5e1;padding:1.25rem;border-radius:10px}table{width:100%;border-collapse:collapse;margin-top:.75rem}th,td{border:1px solid #cbd5e1;padding:.4rem .6rem;text-align:left}footer{margin-top:1rem;font-size:.85rem;color:#475569}</style></head><body>",
-            f"<figure>{svg}<figcaption>{safe_alt}</figcaption>",
-            f"<p><strong>Summary:</strong> {html.escape(str(summary.get('sentence', '')), quote=True)}</p>",
-            f"<details open><summary>Accessible Data Table ({len(points)} rows)</summary>",
-            f'<table><thead><tr><th scope="col">{html.escape(x_unit or "Label", quote=True)}</th><th scope="col">{html.escape(y_unit or "Value", quote=True)}</th></tr></thead><tbody>{rows_html}</tbody></table></details></figure>',
-            "<footer>Generated locally by ChartSense (CommonsCraft Software, autonomously operated by Miles) · MIT License · AS-IS · Zero telemetry.</footer></body></html>",
-        ]
-    )
+    return render_html_bundle(cats, s_list, svg, title, alt, x_unit, summary, theme)
 
 
 def evaluate_audit(
-    points: list[CliPoint], title: str, alt: str, x_unit: str, y_unit: str
+    points: list[CliPoint],
+    title: str,
+    alt: str,
+    x_unit: str,
+    y_unit: str,
+    theme_id: str = "light",
+    series_count: int = 1,
 ) -> dict[str, Any]:
-    """Run strict WCAG metadata and series checks."""
+    """Run strict WCAG metadata, row presence, and active theme contrast checks."""
+    theme = THEME_SPECS.get(theme_id, THEME_SPECS["light"])
+    min_sw = min(
+        contrast_ratio(theme["swatches"][i % 5], theme["bg"])
+        for i in range(max(1, series_count))
+    )
+    ink_ratio = contrast_ratio(theme["ink"], theme["bg"])
     checks = [
         {"id": "wcag-title", "passed": len(title.strip()) >= 3},
         {"id": "wcag-alt", "passed": len(alt.strip()) >= 16},
         {"id": "wcag-axes", "passed": bool(x_unit.strip()) and bool(y_unit.strip())},
         {"id": "wcag-rows", "passed": len(points) > 0},
+        {"id": "wcag-contrast", "passed": min_sw >= 3.0 and ink_ratio >= 4.5},
     ]
     passed = sum(1 for c in checks if c["passed"])
     return {
@@ -253,6 +247,16 @@ def evaluate_audit(
         "ready": passed == len(checks),
         "checks": checks,
     }
+
+
+def _parse_y_cols(raw_y_cols: str, y_col: int) -> list[int] | None:
+    if raw_y_cols.strip():
+        return [
+            int(tok.strip()) for tok in raw_y_cols.split(",") if tok.strip().isdigit()
+        ]
+    if y_col != 1:
+        return [y_col]
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -268,6 +272,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--alt", default="")
     parser.add_argument("--x-col", type=int, default=0)
     parser.add_argument("--y-col", type=int, default=1)
+    parser.add_argument(
+        "--y-cols", default="", help="Comma-separated Y column indices (max 5)"
+    )
+    parser.add_argument("--theme", choices=THEME_CHOICES, default="")
+    parser.add_argument("--sort", choices=SORT_CHOICES, default="source")
     parser.add_argument("--x-unit", default="")
     parser.add_argument("--y-unit", default="")
     parser.add_argument("--out-svg", type=Path, default=None)
@@ -277,41 +286,55 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
-    headers, points, meta = load_points(args.input_file, args.x_col, args.y_col)
+    y_cols = _parse_y_cols(args.y_cols, args.y_col)
+    headers, categories, series_list, meta = load_multi_series(
+        args.input_file, args.x_col, y_cols, args.sort
+    )
     chart_type = args.type or str(meta.get("chartType", "bar"))
+    theme_id = args.theme or str(meta.get("theme", "light"))
     title = args.title or str(meta.get("title", args.input_file.stem))
     alt = args.alt or str(meta.get("altSummary", ""))
     x_unit = args.x_unit or str(
         meta.get("xUnit", headers[args.x_col] if args.x_col < len(headers) else "Label")
     )
     y_unit = args.y_unit or str(
-        meta.get("yUnit", headers[args.y_col] if args.y_col < len(headers) else "Value")
+        meta.get("yUnit", series_list[0].name if series_list else "Value")
     )
+    primary_pts = series_list[0].points if series_list else []
 
-    summary = compute_summary(points, y_unit)
-    svg = build_svg(points, chart_type, title, alt, x_unit, y_unit)
+    summary = compute_summary(primary_pts, y_unit)
+    svg = render_svg_chart(
+        categories, series_list, chart_type, title, alt, x_unit, y_unit, theme_id
+    )
     if args.out_svg:
         args.out_svg.write_text(
             f'<?xml version="1.0" encoding="UTF-8"?>\n{svg}\n', encoding="utf-8"
         )
     if args.out_html:
         args.out_html.write_text(
-            build_html(points, svg, title, alt, x_unit, y_unit, summary),
+            render_html_bundle(
+                categories, series_list, svg, title, alt, x_unit, summary, theme_id
+            ),
             encoding="utf-8",
         )
 
-    audit = evaluate_audit(points, title, alt, x_unit, y_unit)
+    audit = evaluate_audit(
+        primary_pts, title, alt, x_unit, y_unit, theme_id, len(series_list)
+    )
     report = {
-        "points": len(points),
+        "points": len(primary_pts),
+        "seriesCount": len(series_list),
+        "theme": theme_id,
         "summary": summary,
         "audit": audit,
-        "samplePoints": [asdict(p) for p in points[:3]],
+        "samplePoints": [asdict(p) for p in primary_pts[:3]],
     }
     if args.json:
         print(json.dumps(report, indent=2))
     else:
         print(
-            f"ChartSense CLI: {len(points)} points ({summary['direction']}); audit {audit['passedCount']}/{audit['totalCount']}"
+            f"ChartSense CLI: {len(primary_pts)} points × {len(series_list)} series "
+            f"({summary['direction']}, {theme_id}); audit {audit['passedCount']}/{audit['totalCount']}"
         )
     if args.strict and not audit["ready"]:
         return 1

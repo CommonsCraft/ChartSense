@@ -1,5 +1,5 @@
 // @module: chartsense.features.ui.shellTemplate
-// @purpose: Static accessible workbench HTML shell template for ChartSense.
+// @purpose: Static accessible workbench HTML shell template for ChartSense v0.2.0.
 // @depends-on: none
 // @exports: buildWorkbenchShellHtml
 
@@ -10,7 +10,7 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
         <div>
           <p class="eyebrow">CommonsCraft Software · MIT · Zero Telemetry</p>
           <h1>ChartSense</h1>
-          <p class="subtitle">Local-first accessible SVG chart builder, paired HTML data tables, and keyboard + Web Audio pitch sonification.</p>
+          <p class="subtitle">Local-first accessible SVG chart builder, multi-series comparisons, high-contrast themes, paired HTML data tables, and Web Audio sonification.</p>
         </div>
         <div class="header-actions">
           <button type="button" id="btn-export-html" class="btn btn-primary">Export WCAG HTML</button>
@@ -37,8 +37,8 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
           <label class="field-label">
             <span>Chart type</span>
             <select id="select-chart-type">
-              <option value="bar">Bar (pattern + fill)</option>
-              <option value="line">Line (stroke + marker)</option>
+              <option value="bar">Bar (grouped pattern + fill)</option>
+              <option value="line">Line (dash + marker)</option>
               <option value="scatter">Scatter (marker shape)</option>
             </select>
           </label>
@@ -47,7 +47,7 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
             <select id="select-x-col"></select>
           </label>
           <label class="field-label">
-            <span>Y Numeric column</span>
+            <span>Primary Y column</span>
             <select id="select-y-col"></select>
           </label>
         </div>
@@ -58,13 +58,31 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
             <input id="chart-title" type="text" />
           </label>
           <label class="field-label">
-            <span>Palette swatch (Okabe-Ito)</span>
+            <span>Start palette swatch</span>
             <select id="select-palette">
-              <option value="0">Blue + Diagonal Stripes</option>
-              <option value="1">Vermilion + Dots</option>
-              <option value="2">Bluish Green + Grid</option>
-              <option value="3">Reddish Purple + Horizontal Stripes</option>
-              <option value="4">Deep Amber + Vertical Stripes</option>
+              <option value="0">Slot 1 (Blue / Sky / Diag)</option>
+              <option value="1">Slot 2 (Vermilion / Amber / Dots)</option>
+              <option value="2">Slot 3 (Green / Mint / Grid)</option>
+              <option value="3">Slot 4 (Purple / Orchid / H-Stripe)</option>
+              <option value="4">Slot 5 (Amber / Coral / V-Stripe)</option>
+            </select>
+          </label>
+          <label class="field-label">
+            <span>Export &amp; preview theme</span>
+            <select id="select-theme">
+              <option value="light">Light Standard (Okabe-Ito)</option>
+              <option value="dark-hc">Dark High-Contrast</option>
+              <option value="print-mono">Print Monochrome (B&amp;W)</option>
+            </select>
+          </label>
+          <label class="field-label">
+            <span>Row sort order</span>
+            <select id="select-sort">
+              <option value="source">Source Order</option>
+              <option value="label-asc">Label (A &rarr; Z)</option>
+              <option value="label-desc">Label (Z &rarr; A)</option>
+              <option value="value-asc">Primary Value (Low &rarr; High)</option>
+              <option value="value-desc">Primary Value (High &rarr; Low)</option>
             </select>
           </label>
           <label class="field-label">
@@ -76,6 +94,11 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
             <input id="chart-y-unit" type="text" />
           </label>
         </div>
+
+        <fieldset class="compare-fieldset">
+          <legend>Compare &amp; reorder numeric series (up to 5)</legend>
+          <div id="series-compare-bar" class="series-compare-bar"></div>
+        </fieldset>
 
         <div class="data-input-grid">
           <label class="field-label">
@@ -98,6 +121,10 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
       <section class="panel" aria-label="Interactive chart preview and audio sonification">
         <div class="audio-bar">
           <button type="button" id="btn-play-audio" class="btn btn-primary">Play Audio Sweep (P)</button>
+          <label class="inline-field series-select-field">
+            <span>Active series</span>
+            <select id="select-active-series"></select>
+          </label>
           <label class="inline-field">
             <span>Scale</span>
             <select id="select-scale">
@@ -120,10 +147,10 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
         </div>
 
         <p id="status-banner" class="status-line" role="status" aria-live="polite">
-          Ready. Focus the chart and use ArrowLeft/ArrowRight, Home/End, or Space to explore values.
+          Ready. Focus the chart and use Left/Right arrows for points, Up/Down arrows (or S) for series, Home/End, or Space to replay chime.
         </p>
 
-        <div id="chart-stage" class="chart-stage" tabindex="0" aria-label="Interactive accessible chart. Use Left and Right arrows to step through points, Space to replay chime, and P to play sweep."></div>
+        <div id="chart-stage" class="chart-stage" tabindex="0" aria-label="Interactive accessible chart. Use Left and Right arrows to step through points, Up and Down arrows or S to switch series, Space to replay chime, and P to play sweep."></div>
         <p id="trend-summary" class="summary-callout"></p>
       </section>
 

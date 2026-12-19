@@ -13,6 +13,7 @@ export interface SampleDataset {
   altSummary: string;
   xUnit: string;
   yUnit: string;
+  extraYCols?: readonly number[];
   csv: string;
 }
 
@@ -39,14 +40,35 @@ export const SAMPLE_DATASETS: readonly SampleDataset[] = [
     ].join("\n")
   },
   {
-    id: "town-solar",
-    name: "Town Center Rooftop Solar Output (Line)",
-    chartType: "line",
-    title: "Civic Hall Solar Array Generation",
+    id: "branch-circulation",
+    name: "Branch Circulation Comparison (Grouped Bar)",
+    chartType: "bar",
+    title: "Oakridge Circulation by Format (2026)",
     altSummary:
-      "Line chart of monthly solar output ramping from 1,850 kWh in winter to 5,420 kWh in June before tapering in autumn.",
+      "Grouped bar chart comparing print books, audio and large-print items, and community lending kits from January to June.",
+    xUnit: "Month",
+    yUnit: "Items",
+    extraYCols: [2, 3],
+    csv: [
+      "Month,Print Books,Audio & Large Print,Community Kits",
+      "Jan,980,410,145",
+      "Feb,1040,460,168",
+      "Mar,1190,520,192",
+      "Apr,1280,585,224",
+      "May,1395,640,265",
+      "Jun,1580,730,310"
+    ].join("\n")
+  },
+  {
+    id: "town-solar",
+    name: "Town Center Rooftop Solar Output (Multi-Line)",
+    chartType: "line",
+    title: "Civic Hall Solar Array Generation vs Target",
+    altSummary:
+      "Multi-line chart comparing monthly solar generation against target output, rising from winter lows to a June peak.",
     xUnit: "Month",
     yUnit: "kWh",
+    extraYCols: [2],
     csv: [
       "Month,Generated kWh,Target kWh",
       "Jan,1850,1800",

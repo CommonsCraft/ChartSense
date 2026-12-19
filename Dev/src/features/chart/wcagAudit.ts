@@ -1,24 +1,45 @@
 // @module: chartsense.features.chart.wcagAudit
-// @purpose: Evaluates a 7-point WCAG 2.2 AA preflight checklist and renders checklist HTML for ChartSense.
+// @purpose: Evaluates a 7-point WCAG 2.2 AA preflight checklist across all active series and themes.
 // @depends-on: chartsense.core.types, chartsense.core.palette, chartsense.core.storage
 // @exports: evaluateWcagPreflight, renderWcagPanelHtml
 
-import { CHART_BG, CHART_INK, contrastRatio, getSwatch } from "../../core/palette";
+import { contrastRatio, getChartTheme, getThemeSwatch } from "../../core/palette";
 import { escapeHtml } from "../../core/storage";
-import type { ChartConfig, DataPoint, SonifyConfig, WcagCheckItem } from "../../core/types";
+import type {
+  ChartConfig,
+  DataPoint,
+  SeriesData,
+  SonifyConfig,
+  WcagCheckItem
+} from "../../core/types";
 
 export function evaluateWcagPreflight(
   points: readonly DataPoint[],
   config: ChartConfig,
-  sonify: SonifyConfig
+  sonify: SonifyConfig,
+  series: readonly SeriesData[] = []
 ): WcagCheckItem[] {
-  const swatch = getSwatch(config.paletteIndex);
-  const gfxContrast = contrastRatio(swatch.hex, CHART_BG);
-  const inkContrast = contrastRatio(CHART_INK, CHART_BG);
+  const theme = getChartTheme(config.theme);
+  const activeSwatches =
+    series.length > 0
+      ? series.map((s) => getThemeSwatch(theme, s.swatchIndex))
+      : [getThemeSwatch(theme, config.paletteIndex)];
+  const minGfxContrast = Math.min(...activeSwatches.map((sw) => contrastRatio(sw.hex, theme.bg)));
+  const inkContrast = contrastRatio(theme.ink, theme.bg);
   const titleOk = config.title.trim().length >= 3;
   const altOk = config.altSummary.trim().length >= 16;
   const unitsOk = config.xUnit.trim().length > 0 && config.yUnit.trim().length > 0;
   const audioRangeOk = sonify.minHz >= 110 && sonify.maxHz <= 1760 && sonify.maxHz > sonify.minHz;
+  const encodingNames = activeSwatches
+    .map((sw, idx) => {
+      if (config.chartType === "bar") return sw.patternId;
+      if (config.chartType === "line") {
+        const dash = theme.strokeDashes[idx % theme.strokeDashes.length] || "solid";
+        return `${sw.marker}/${dash}`;
+      }
+      return sw.marker;
+    })
+    .join(", ");
 
   return [
     {
@@ -53,14 +74,14 @@ export function evaluateWcagPreflight(
       criterion: "1.4.1",
       label: "Non-Color Pattern / Shape",
       passed: true,
-      detail: `${swatch.name} paired with ${config.chartType === "bar" ? swatch.patternId : swatch.marker} geometry.`
+      detail: `${theme.name} · ${activeSwatches.length} series encoded via ${encodingNames}.`
     },
     {
       id: "wcag-contrast",
       criterion: "1.4.3 / 1.4.11",
       label: "Text & Graphical Contrast",
-      passed: gfxContrast >= 3.0 && inkContrast >= 4.5,
-      detail: `Graphics ${gfxContrast.toFixed(2)}:1 (>=3:1) · Text ${inkContrast.toFixed(2)}:1 (>=4.5:1).`
+      passed: minGfxContrast >= 3.0 && inkContrast >= 4.5,
+      detail: `Min series ${minGfxContrast.toFixed(2)}:1 (>=3:1) · Text ${inkContrast.toFixed(2)}:1 (>=4.5:1) on ${theme.name}.`
     },
     {
       id: "wcag-table",
@@ -69,7 +90,7 @@ export function evaluateWcagPreflight(
       passed: points.length > 0,
       detail:
         points.length > 0
-          ? `${points.length} data rows ready for paired <table scope> export.`
+          ? `${points.length} rows × ${activeSwatches.length} series ready for <table scope> export.`
           : "Load at least one valid numeric data row."
     },
     {

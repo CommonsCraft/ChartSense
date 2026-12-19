@@ -1,14 +1,22 @@
 // @module: chartsense.tests.svgAndExport
-// @purpose: Vitest unit tests verifying Bar/Line/Scatter SVG geometry, XSS escaping, and self-contained HTML export.
+// @purpose: Vitest unit tests verifying multi-series SVG geometry, focus-ring inset, themes, XSS escaping, and HTML bundle export.
 // @depends-on: vitest, chartsense.core.types, chartsense.features.chart.svgBuilder, chartsense.features.chart.trendSummary, chartsense.features.chart.wcagAudit, chartsense.features.export.bundleExport
 // @exports: none
 
 import { describe, expect, it } from "vitest";
-import type { ChartConfig, DataPoint } from "../src/core/types";
-import { buildChartSvg } from "../src/features/chart/svgBuilder";
+import type { ChartConfig, DataPoint, MultiSeriesDataset } from "../src/core/types";
+import {
+  buildChartSvg,
+  buildMultiSeriesChartSvg,
+  PLOT_X_INSET
+} from "../src/features/chart/svgBuilder";
 import { computeTrendSummary } from "../src/features/chart/trendSummary";
 import { evaluateWcagPreflight } from "../src/features/chart/wcagAudit";
-import { buildAccessibleHtmlBundle } from "../src/features/export/bundleExport";
+import {
+  buildAccessibleHtmlBundle,
+  buildMultiSeriesHtmlBundle,
+  renderMultiSeriesTableHtml
+} from "../src/features/export/bundleExport";
 
 const SAMPLE_POINTS: DataPoint[] = [
   { index: 0, label: "Jan", xNumeric: 1, value: 120, rawRow: ["Jan", "120"] },
@@ -16,26 +24,48 @@ const SAMPLE_POINTS: DataPoint[] = [
   { index: 2, label: "Mar", xNumeric: 3, value: 240, rawRow: ["Mar", "240"] }
 ];
 
+const MULTI_DATASET: MultiSeriesDataset = {
+  categories: ["Jan", "Feb", "Mar"],
+  missingCount: 0,
+  series: [
+    { colIndex: 1, name: "Print", swatchIndex: 0, points: SAMPLE_POINTS },
+    {
+      colIndex: 2,
+      name: "Audio",
+      swatchIndex: 1,
+      points: [
+        { index: 0, label: "Jan", xNumeric: 1, value: 60, rawRow: [] },
+        { index: 1, label: "Feb", xNumeric: 2, value: 95, rawRow: [] },
+        { index: 2, label: "Mar", xNumeric: 3, value: 110, rawRow: [] }
+      ]
+    }
+  ]
+};
+
 const BASE_CONFIG: ChartConfig = {
   chartType: "bar",
   xCol: 0,
   yCol: 1,
+  extraYCols: [],
   title: "Community Solar",
   altSummary: "Monthly solar output rising from Jan to Mar.",
   xUnit: "Month",
   yUnit: "kWh",
-  paletteIndex: 0
+  paletteIndex: 0,
+  theme: "light",
+  sortMode: "source"
 };
 
-describe("SVG chart builder and WCAG HTML bundle export", () => {
+describe("Multi-series SVG chart builder and WCAG HTML bundle export", () => {
   it("renders bar, line, and scatter charts with pattern/marker encodings", () => {
     const barSvg = buildChartSvg(SAMPLE_POINTS, BASE_CONFIG, 1);
     expect(barSvg).toContain('role="img"');
-    expect(barSvg).toContain("url(#pat-diag)");
+    expect(barSvg).toContain("url(#pat-s0)");
     expect(barSvg).toContain('data-point-index="1"');
 
-    const lineSvg = buildChartSvg(SAMPLE_POINTS, { ...BASE_CONFIG, chartType: "line" }, -1);
+    const lineSvg = buildChartSvg(SAMPLE_POINTS, { ...BASE_CONFIG, chartType: "line" }, 0);
     expect(lineSvg).toContain("<polyline");
+    expect(lineSvg).toContain(`cx="${(76 + PLOT_X_INSET).toFixed(1)}"`);
 
     const scatterSvg = buildChartSvg(
       SAMPLE_POINTS,
@@ -43,6 +73,43 @@ describe("SVG chart builder and WCAG HTML bundle export", () => {
       0
     );
     expect(scatterSvg).toContain("<polygon");
+  });
+
+  it("renders grouped bars, dashed multi-line overlays, legend, and dark-hc/print-mono exports", () => {
+    const grouped = buildMultiSeriesChartSvg(
+      MULTI_DATASET,
+      { ...BASE_CONFIG, theme: "dark-hc" },
+      1,
+      1
+    );
+    expect(grouped).toContain('class="cs-legend"');
+    expect(grouped).toContain("url(#pat-s1)");
+    expect(grouped).toContain('data-series-index="1"');
+    expect(grouped).toContain("#0b1020");
+
+    const multiLine = buildMultiSeriesChartSvg(
+      MULTI_DATASET,
+      { ...BASE_CONFIG, chartType: "line", theme: "print-mono" },
+      0,
+      0
+    );
+    expect(multiLine).toContain('stroke-dasharray="8 4"');
+    expect(multiLine).toContain("Print Monochrome");
+
+    const tableHtml = renderMultiSeriesTableHtml(MULTI_DATASET, BASE_CONFIG, 1, 1);
+    expect(tableHtml).toContain('<th scope="col">Print</th>');
+    expect(tableHtml).toContain('<th scope="col">Audio</th>');
+    expect(tableHtml).toContain("is-active-cell");
+
+    const summary = computeTrendSummary(SAMPLE_POINTS, 0, "Items");
+    const bundle = buildMultiSeriesHtmlBundle(
+      MULTI_DATASET,
+      { ...BASE_CONFIG, theme: "dark-hc" },
+      summary
+    );
+    expect(bundle).toContain("#050914");
+    expect(bundle).toContain("2 series (Print, Audio)");
+    expect(bundle.replaceAll("http://www.w3.org/2000/svg", "")).not.toMatch(/https?:\/\//);
   });
 
   it("escapes injected script tags in labels, titles, and exported HTML bundles", () => {
@@ -63,14 +130,16 @@ describe("SVG chart builder and WCAG HTML bundle export", () => {
     expect(html.replaceAll("http://www.w3.org/2000/svg", "")).not.toMatch(/https?:\/\//);
   });
 
-  it("passes all 7 WCAG preflight checks on complete chart metadata", () => {
-    const items = evaluateWcagPreflight(SAMPLE_POINTS, BASE_CONFIG, {
-      scaleMode: "linear",
-      minHz: 220,
-      maxHz: 880,
-      stepMs: 260
-    });
-    expect(items).toHaveLength(7);
-    expect(items.every((item) => item.passed)).toBe(true);
+  it("passes all 7 WCAG preflight checks across multi-series dark-hc and print-mono configs", () => {
+    for (const theme of ["light", "dark-hc", "print-mono"] as const) {
+      const items = evaluateWcagPreflight(
+        SAMPLE_POINTS,
+        { ...BASE_CONFIG, theme },
+        { scaleMode: "linear", minHz: 220, maxHz: 880, stepMs: 260 },
+        MULTI_DATASET.series
+      );
+      expect(items).toHaveLength(7);
+      expect(items.every((item) => item.passed)).toBe(true);
+    }
   });
 });

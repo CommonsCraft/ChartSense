@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # @module: chartsense.cli.test_chartsense_cli
-# @purpose: Stdlib unittest suite for the cross-platform ChartSense Python CLI.
+# @purpose: Stdlib unittest suite for the cross-platform ChartSense v0.2.0 Python CLI.
 # @depends-on: unittest, json, tempfile, pathlib, chartsense_cli
 # @exports: none
 
@@ -114,6 +114,75 @@ class ChartSenseCliTests(unittest.TestCase):
             self.assertNotIn("<script>", html_out)
             self.assertIn("&lt;script&gt;", html_out)
             self.assertNotIn("<img", html_out)
+
+    def test_multi_series_grouped_bar_dark_theme_and_sort(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            csv_path = tmp / "formats.csv"
+            html_path = tmp / "formats.html"
+            csv_path.write_text(
+                "Month,Print,Audio,Kits\nJan,100,40,20\nFeb,300,80,50\nMar,200,60,30\n",
+                encoding="utf-8",
+            )
+            code = main(
+                [
+                    str(csv_path),
+                    "--type",
+                    "bar",
+                    "--y-cols",
+                    "1,2,3",
+                    "--theme",
+                    "dark-hc",
+                    "--sort",
+                    "value-desc",
+                    "--title",
+                    "Format Comparison",
+                    "--alt",
+                    "Three series grouped bars comparing print, audio, and lending kits.",
+                    "--x-unit",
+                    "Month",
+                    "--y-unit",
+                    "Items",
+                    "--out-html",
+                    str(html_path),
+                    "--strict",
+                ]
+            )
+            self.assertEqual(code, 0)
+            html_out = html_path.read_text(encoding="utf-8")
+            self.assertIn('id="pat-s0"', html_out)
+            self.assertIn('id="pat-s1"', html_out)
+            self.assertIn('id="pat-s2"', html_out)
+            self.assertIn("#0b1020", html_out)
+            self.assertIn('<th scope="col">Audio</th>', html_out)
+            self.assertLess(html_out.index(">Feb</th>"), html_out.index(">Mar</th>"))
+
+    def test_multiline_json_print_mono_extra_cols(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            proj = tmp / "solar.chartsense.json"
+            html_path = tmp / "solar_mono.html"
+            payload = {
+                "rawCsv": "Month,Generated,Target\nJan,1850,1800\nFeb,2410,2200\nMar,3390,3100\n",
+                "config": {
+                    "chartType": "line",
+                    "xCol": 0,
+                    "yCol": 1,
+                    "extraYCols": [2],
+                    "theme": "print-mono",
+                    "title": "Solar vs Target",
+                    "altSummary": "Monochrome multi-line solar generation compared against monthly target.",
+                    "xUnit": "Month",
+                    "yUnit": "kWh",
+                },
+            }
+            proj.write_text(json.dumps(payload), encoding="utf-8")
+            code = main([str(proj), "--out-html", str(html_path), "--strict"])
+            self.assertEqual(code, 0)
+            html_out = html_path.read_text(encoding="utf-8")
+            self.assertIn("stroke-dasharray", html_out)
+            self.assertIn("Print Monochrome", html_out)
+            self.assertIn('<th scope="col">Target</th>', html_out)
 
 
 if __name__ == "__main__":

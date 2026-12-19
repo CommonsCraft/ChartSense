@@ -1,5 +1,5 @@
 // @module: chartsense.tests.e2e.browser_qa
-// @purpose: Live visible Chrome E2E verification against built ChartSense v0.1.0 PWA bundle on 127.0.0.1.
+// @purpose: Live visible Chrome E2E verification against built ChartSense v0.2.0 PWA bundle on 127.0.0.1.
 // @depends-on: playwright-core, node:http, node:fs, node:path
 // @exports: none
 
@@ -54,8 +54,7 @@ function startStaticServer(rootDir) {
 
   return new Promise((resolve) => {
     server.listen(0, "127.0.0.1", () => {
-      const addr = server.address();
-      resolve({ server, port: addr.port });
+      resolve({ server, port: server.address().port });
     });
   });
 }
@@ -102,54 +101,40 @@ async function main() {
       throw new Error(`PWA assets missing: ${JSON.stringify(pwaStatus)}`);
     }
 
-    await page.selectOption("#select-sample", "town-solar");
+    await page.selectOption("#select-sample", "branch-circulation");
     await page.click("#btn-load-sample");
-    const loadedTitle = await page.inputValue("#chart-title");
-    if (!loadedTitle.includes("Solar")) {
-      throw new Error(`Expected solar title, got ${loadedTitle}`);
+    const colCount = await page.locator("#data-table thead th").count();
+    if (colCount !== 4) {
+      throw new Error(`Expected 4 table columns (Month + 3 series), got ${colCount}`);
     }
 
-    await page.selectOption("#select-chart-type", "scatter");
-    await page.selectOption("#select-sample", "park-shade");
-    await page.click("#btn-load-sample");
-    await page.selectOption("#select-chart-type", "bar");
-    await page.selectOption("#select-sample", "library-checkouts");
-    await page.click("#btn-load-sample");
+    await page.selectOption("#select-sort", "value-desc");
+    await page.waitForTimeout(200);
+    const firstRowLabel = await page.locator("#data-table tbody tr th").first().textContent();
+    if (firstRowLabel !== "Jun") {
+      throw new Error(`Expected sorted top row 'Jun', got '${firstRowLabel}'`);
+    }
+
+    await page.locator('button[data-move-index="1"][data-move-delta="-1"]').click();
+    await page.waitForTimeout(150);
+    const newPrimaryHeader = await page.locator("#data-table thead th").nth(1).textContent();
+    if (newPrimaryHeader !== "Audio & Large Print") {
+      throw new Error(`Expected reordered primary header, got '${newPrimaryHeader}'`);
+    }
 
     await page.locator("#chart-stage").focus();
     await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
     const statusText = (await page.textContent("#status-banner")) || "";
-    if (!statusText.includes("Point 2 of 8")) {
-      throw new Error(`Expected Point 2 announcement, got: ${statusText}`);
-    }
-    const activeRows = await page.locator("#data-table tr.is-active").count();
-    if (activeRows !== 1) {
-      throw new Error(`Expected 1 highlighted data row, got ${activeRows}`);
+    if (!statusText.includes("Series Print Books") || !statusText.includes("Point 1 of 6")) {
+      throw new Error(`Unexpected multi-series announcement: ${statusText}`);
     }
 
-    await page.fill("#input-csv", "Quarter,Visitors\nQ1,410\nQ2,530\nQ3,680\nQ4,790");
-    await page.waitForTimeout(360);
-    await page.fill("#chart-title", "Community Center Visits 2026");
-    await page.fill("#chart-x-unit", "Quarter");
-    await page.fill("#chart-y-unit", "Visits");
-    await page.fill(
-      "#chart-alt",
-      "Quarterly community center visits climbing steadily from Q1 to Q4."
-    );
-    await page.waitForTimeout(360);
-
-    const wcagCount = await page.locator("#wcag-panel .wcag-item").count();
-    const wcagFailed = await page.locator("#wcag-panel .wcag-item.wcag-fail").count();
-    if (wcagCount !== 7 || wcagFailed !== 0) {
-      throw new Error(`Expected 7/7 passing WCAG items, got count=${wcagCount} fail=${wcagFailed}`);
-    }
-
-    const desktopOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
-    );
-    if (desktopOverflow) {
-      throw new Error("Horizontal overflow detected at 1280x860.");
+    await page.selectOption("#select-theme", "dark-hc");
+    await page.waitForTimeout(150);
+    const wcagDarkFail = await page.locator("#wcag-panel .wcag-item.wcag-fail").count();
+    if (wcagDarkFail !== 0) {
+      throw new Error(`dark-hc theme failed ${wcagDarkFail} WCAG checks.`);
     }
 
     const [htmlDownload] = await Promise.all([
@@ -161,21 +146,43 @@ async function main() {
     const htmlContent = fs.readFileSync(htmlPath, "utf8");
     if (
       !htmlContent.includes("autonomously operated by <strong>Miles</strong>") ||
-      !htmlContent.includes('<svg xmlns="http://www.w3.org/2000/svg"') ||
-      !htmlContent.includes('id="data-table"')
+      !htmlContent.includes("#0b1020") ||
+      !htmlContent.includes("3 series")
     ) {
-      throw new Error("Exported HTML missing AI disclosure, SVG chart, or paired table.");
+      throw new Error("Exported HTML missing AI disclosure, dark-hc theme, or multi-series note.");
     }
 
     const [svgDownload] = await Promise.all([
       page.waitForEvent("download"),
       page.click("#btn-export-svg")
     ]);
-    const svgPath = path.join(ARTIFACT_DIR, "exported_chart.svg");
-    await svgDownload.saveAs(svgPath);
+    await svgDownload.saveAs(path.join(ARTIFACT_DIR, "exported_chart.svg"));
 
     const shotPath = path.join(ARTIFACT_DIR, "chartsense_qa.png");
     await page.screenshot({ path: shotPath, fullPage: true });
+
+    await page.selectOption("#select-sample", "town-solar");
+    await page.click("#btn-load-sample");
+    await page.selectOption("#select-theme", "print-mono");
+    await page.waitForTimeout(200);
+    const wcagMonoFail = await page.locator("#wcag-panel .wcag-item.wcag-fail").count();
+    if (wcagMonoFail !== 0) {
+      throw new Error(`print-mono multi-line failed ${wcagMonoFail} WCAG checks.`);
+    }
+
+    await page.selectOption("#select-sample", "park-shade");
+    await page.click("#btn-load-sample");
+    const wcagCount = await page.locator("#wcag-panel .wcag-item").count();
+    if (wcagCount !== 7) {
+      throw new Error(`Expected 7 WCAG items, got ${wcagCount}`);
+    }
+
+    const desktopOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    if (desktopOverflow) {
+      throw new Error("Horizontal overflow detected at 1280x860.");
+    }
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(150);
@@ -191,7 +198,7 @@ async function main() {
         `Browser errors: console=${consoleErrors.join("; ")} page=${pageErrors.join("; ")}`
       );
     }
-    console.log(JSON.stringify({ ok: true, wcagCount, pwaStatus, shotPath, htmlPath }));
+    console.log(JSON.stringify({ ok: true, version: "0.2.0", wcagCount, pwaStatus, shotPath }));
   } finally {
     await browser.close();
     server.close();

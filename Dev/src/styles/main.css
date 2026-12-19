@@ -139,6 +139,90 @@ textarea:focus-visible,
   margin-bottom: 0.85rem;
 }
 
+.compare-fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.65rem 0.85rem 0.8rem;
+  margin: 0 0 0.85rem;
+  background: #f8fafc;
+}
+
+.compare-fieldset legend {
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 0 0.35rem;
+  color: var(--ink);
+}
+
+.series-compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.series-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #ffffff;
+  font-size: 0.83rem;
+}
+
+.series-chip.is-selected {
+  border-color: var(--accent);
+  background: #edf4f9;
+}
+
+.series-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
+.series-order-btns {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+
+.chip-btn {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 0.78rem;
+  line-height: 1;
+  padding: 0.2rem 0.36rem;
+  cursor: pointer;
+}
+
+.chip-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.chip-btn:focus-visible {
+  outline: 2px solid #d55e00;
+  outline-offset: 1px;
+}
+
+.series-hint {
+  font-size: 0.83rem;
+  color: var(--muted);
+}
+
+.series-select-field {
+  min-width: 150px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
 .data-input-grid {
   display: grid;
   grid-template-columns: 1.6fr 1fr;
@@ -261,6 +345,12 @@ textarea:focus-visible,
 .cs-table tr.is-active {
   background: #e0f2fe;
   font-weight: 700;
+}
+
+.cs-table td.is-active-cell {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: #bae6fd;
 }
 
 .wcag-grid {

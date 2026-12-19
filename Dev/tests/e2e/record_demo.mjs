@@ -1,5 +1,5 @@
 // @module: chartsense.tests.e2e.record_demo
-// @purpose: Records a short 1280x720 video walkthrough of ChartSense v0.1.0 features via Playwright.
+// @purpose: Records a short 1280x720 video walkthrough of ChartSense v0.2.0 multi-series and theme features.
 // @depends-on: playwright-core, node:http, node:fs, node:path
 // @exports: none
 
@@ -73,7 +73,7 @@ async function main() {
     });
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "networkidle" });
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(700);
 
     const centerChart = async () => {
       await page.evaluate(() => {
@@ -82,30 +82,30 @@ async function main() {
       });
     };
 
+    await page.selectOption("#select-sample", "branch-circulation");
+    await page.click("#btn-load-sample");
     await centerChart();
     await page.locator("#chart-stage").focus();
-    for (let i = 0; i < 4; i += 1) {
-      await page.keyboard.press("ArrowRight");
-      await page.waitForTimeout(550);
-    }
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(650);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(650);
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(800);
+
+    await page.selectOption("#select-theme", "dark-hc");
+    await page.selectOption("#select-sort", "value-desc");
+    await centerChart();
+    await page.waitForTimeout(1200);
 
     await page.selectOption("#select-sample", "town-solar");
     await page.click("#btn-load-sample");
+    await page.selectOption("#select-theme", "print-mono");
     await centerChart();
-    await page.locator("#chart-stage").focus();
-    await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(600);
-    await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(900);
-
-    await page.selectOption("#select-sample", "park-shade");
-    await page.click("#btn-load-sample");
-    await page.selectOption("#select-palette", "2");
-    await centerChart();
-    await page.waitForTimeout(1300);
+    await page.waitForTimeout(1200);
 
     await page.locator("#wcag-panel").scrollIntoViewIfNeeded();
-    await page.waitForTimeout(1100);
+    await page.waitForTimeout(900);
 
     const video = page.video();
     await context.close();

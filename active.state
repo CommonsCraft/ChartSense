@@ -10,18 +10,18 @@
     "containerTier":  "Tier A (4-Folder)",
     "ecosystemTier":  "Tier3_Standalone",
     "appArchetype":  "STD",
-    "version":  "0.1.0",
-    "activeMilestone":  "0.1.0",
+    "version":  "0.2.0",
+    "activeMilestone":  "0.2.0",
     "goalMajorVersion":  "1.0.0",
     "isPublicRepo":  true,
     "requireHumanReviewBeforePush":  false,
     "stateChangedDate":  "2026-12-16",
-    "lastVersionDate":  "2026-12-16",
+    "lastVersionDate":  "2026-12-19",
     "productionSubpath":  null,
     "supersededBy":  null,
     "tasklistDetailLevel":  3,
     "openTaskCount":  0,
-    "completedTaskCount":  4,
+    "completedTaskCount":  8,
     "openReportCount":  0,
     "gates":  {
                   "isGate0ScopePassed":  true,
@@ -29,6 +29,6 @@
                   "isGate2BuildPassed":  true,
                   "isStage2E2EPassed":  true
               },
-    "notes":  "v0.1.0 MVP vertical slice: local CSV/TSV import, Okabe-Ito + redundant pattern/marker SVG charts, keyboard + Web Audio sonification, paired WCAG HTML export, and zero-dep Python CLI.",
-    "updatedAtUtc":  "2026-12-16T13:10:00.000Z"
+    "notes":  "v0.2.0: multi-series grouped bars & dashed multi-line overlays (up to 5 series), inline SVG legend, 3 WCAG-verified themes (light, dark-hc, print-mono), row sorting & series reordering, PLOT_X_INSET=16 focus-ring fix, and Python CLI parity.",
+    "updatedAtUtc":  "2026-12-19T13:20:00.000Z"
 }

@@ -4,9 +4,18 @@
 // @exports: STORAGE_KEY, escapeHtml, createDefaultState, loadStoredState, saveStoredState
 
 import { getSampleById } from "./samples";
-import type { ChartState } from "./types";
+import type { ChartState, ChartThemeId, SortMode } from "./types";
 
 export const STORAGE_KEY = "chartsense_v1_state";
+
+const VALID_THEMES = new Set<ChartThemeId>(["light", "dark-hc", "print-mono"]);
+const VALID_SORTS = new Set<SortMode>([
+  "source",
+  "label-asc",
+  "label-desc",
+  "value-asc",
+  "value-desc"
+]);
 
 export function escapeHtml(raw: string): string {
   return raw
@@ -26,11 +35,14 @@ export function createDefaultState(sampleId = "library-checkouts"): ChartState {
       chartType: sample.chartType,
       xCol: 0,
       yCol: 1,
+      extraYCols: sample.extraYCols ? [...sample.extraYCols] : [],
       title: sample.title,
       altSummary: sample.altSummary,
       xUnit: sample.xUnit,
       yUnit: sample.yUnit,
-      paletteIndex: 0
+      paletteIndex: 0,
+      theme: "light",
+      sortMode: "source"
     },
     sonify: {
       scaleMode: "linear",
@@ -39,6 +51,11 @@ export function createDefaultState(sampleId = "library-checkouts"): ChartState {
       stepMs: 260
     }
   };
+}
+
+function sanitizeExtraCols(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((v): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0);
 }
 
 export function loadStoredState(): ChartState {
@@ -50,6 +67,8 @@ export function loadStoredState(): ChartState {
     if (!parsed || typeof parsed.rawCsv !== "string" || !parsed.config || !parsed.sonify) {
       return fallback;
     }
+    const rawTheme = parsed.config.theme as ChartThemeId | undefined;
+    const rawSort = parsed.config.sortMode as SortMode | undefined;
     return {
       sampleId: typeof parsed.sampleId === "string" ? parsed.sampleId : fallback.sampleId,
       rawCsv: parsed.rawCsv,
@@ -60,6 +79,7 @@ export function loadStoredState(): ChartState {
             : "bar",
         xCol: Number.isInteger(parsed.config.xCol) ? Math.max(0, parsed.config.xCol) : 0,
         yCol: Number.isInteger(parsed.config.yCol) ? Math.max(0, parsed.config.yCol) : 1,
+        extraYCols: sanitizeExtraCols(parsed.config.extraYCols),
         title:
           typeof parsed.config.title === "string" ? parsed.config.title : fallback.config.title,
         altSummary:
@@ -70,7 +90,9 @@ export function loadStoredState(): ChartState {
         yUnit: typeof parsed.config.yUnit === "string" ? parsed.config.yUnit : "",
         paletteIndex: Number.isInteger(parsed.config.paletteIndex)
           ? Math.max(0, parsed.config.paletteIndex)
-          : 0
+          : 0,
+        theme: rawTheme && VALID_THEMES.has(rawTheme) ? rawTheme : "light",
+        sortMode: rawSort && VALID_SORTS.has(rawSort) ? rawSort : "source"
       },
       sonify: {
         scaleMode: parsed.sonify.scaleMode === "log" ? "log" : "linear",

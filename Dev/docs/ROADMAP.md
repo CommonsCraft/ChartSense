@@ -1,14 +1,14 @@
 # ChartSense — Roadmap & Milestones
 
-**Current Active Version:** `0.1.0`
-**Next Target:** `0.2.0`
-**Last Updated:** `2026-12-16`
+**Current Active Version:** `0.2.0`
+**Next Target:** `0.3.0`
+**Last Updated:** `2026-12-19`
 
 ## 1. North Star Goal
 Build `ChartSense` into a rock-solid, zero-telemetry `v1.0.0` accessible chart authoring, sonification, and WCAG bundle studio for nonprofits, schools, civic boards, and independent publishers.
 
 ## 2. Planned Milestones
 - [x] `0.1.0` (`2026-12-16`) — Initial vertical slice: CSV/TSV import, Bar/Line/Scatter SVG with Okabe-Ito + redundant pattern/markers, linear/log Web Audio sonification, keyboard navigation synced to paired HTML `<table>`, 7-point WCAG preflight, HTML/SVG/JSON export, offline PWA, and Python CLI.
-- [ ] `0.2.0` — Multi-series comparison charts (grouped bars & multi-line overlays with per-series pattern/marker keys), custom high-contrast SVG export themes, and CSV column reorder/sort helpers.
+- [x] `0.2.0` (`2026-12-19`) — Multi-series comparison charts (grouped bars & multi-line overlays with per-series pattern/marker/dash keys + legend), 3 WCAG-verified export themes (`light`, `dark-hc`, `print-mono`), CSV row sorting & series reordering, `PLOT_X_INSET = 16` focus-ring fix, and Python CLI parity.
 - [ ] `0.3.0` — Threshold/target reference line annotations, tactile/high-legibility print stylesheet (`@media print` 1 in margins + Atkinson fallback), and WAV offline sonification stem download.
 - [ ] `1.0.0` — Full accessibility audit hardening, comprehensive template library, batch CLI directory processing, and `v1.0.0` graduation.

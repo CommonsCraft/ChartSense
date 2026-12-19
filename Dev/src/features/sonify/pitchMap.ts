@@ -56,9 +56,11 @@ export function formatPointAnnouncement(
   index: number,
   total: number,
   config: ChartConfig,
-  hz: number
+  hz: number,
+  seriesName?: string
 ): string {
   const unitSuffix = config.yUnit.trim() ? ` ${config.yUnit.trim()}` : "";
   const xUnitPrefix = config.xUnit.trim() ? `${config.xUnit.trim()} ` : "";
-  return `Point ${index + 1} of ${total}: ${xUnitPrefix}${point.label}, ${point.value}${unitSuffix} (${Math.round(hz)} Hz).`;
+  const seriesPrefix = seriesName && seriesName.trim() ? `Series ${seriesName.trim()} · ` : "";
+  return `${seriesPrefix}Point ${index + 1} of ${total}: ${xUnitPrefix}${point.label}, ${point.value}${unitSuffix} (${Math.round(hz)} Hz).`;
 }

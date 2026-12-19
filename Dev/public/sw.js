@@ -3,7 +3,7 @@
 // @depends-on: none
 // @exports: none
 
-const CACHE_NAME = "chartsense-v0.1.0";
+const CACHE_NAME = "chartsense-v0.2.0";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {

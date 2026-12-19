@@ -1,17 +1,30 @@
 // @module: chartsense.tests.paletteAndPitch
-// @purpose: Vitest unit tests verifying Okabe-Ito WCAG contrast ratios and linear/log pitch mapping.
+// @purpose: Vitest unit tests verifying WCAG contrast ratios across all 3 chart themes and linear/log pitch mapping.
 // @depends-on: vitest, chartsense.core.palette, chartsense.features.sonify.pitchMap
 // @exports: none
 
 import { describe, expect, it } from "vitest";
-import { CHART_BG, CHART_INK, contrastRatio, OKABE_ITO_PALETTE } from "../src/core/palette";
+import {
+  CHART_BG,
+  CHART_INK,
+  CHART_THEMES,
+  contrastRatio,
+  OKABE_ITO_PALETTE
+} from "../src/core/palette";
 import { formatPointAnnouncement, mapValueToHz } from "../src/features/sonify/pitchMap";
 
-describe("Okabe-Ito palette contrast and pitch mapping", () => {
-  it("meets WCAG AA graphical (>=3:1) and ink (>=4.5:1) contrast ratios", () => {
+describe("Multi-theme contrast and pitch mapping", () => {
+  it("meets WCAG AA graphical (>=3:1) and ink (>=4.5:1) contrast ratios across all 3 themes", () => {
     expect(contrastRatio(CHART_INK, CHART_BG)).toBeGreaterThanOrEqual(4.5);
     for (const swatch of OKABE_ITO_PALETTE) {
       expect(contrastRatio(swatch.hex, CHART_BG)).toBeGreaterThanOrEqual(3.0);
+    }
+    for (const theme of Object.values(CHART_THEMES)) {
+      expect(contrastRatio(theme.ink, theme.bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(theme.muted, theme.bg)).toBeGreaterThanOrEqual(4.5);
+      for (const swatch of theme.swatches) {
+        expect(contrastRatio(swatch.hex, theme.bg)).toBeGreaterThanOrEqual(3.0);
+      }
     }
   });
 
@@ -34,23 +47,37 @@ describe("Okabe-Ito palette contrast and pitch mapping", () => {
     expect(negLog.hz).toBe(385);
   });
 
-  it("formats screen-reader point announcements clearly", () => {
+  it("formats single- and multi-series screen-reader point announcements clearly", () => {
+    const baseCfg = {
+      chartType: "bar" as const,
+      xCol: 0,
+      yCol: 1,
+      extraYCols: [],
+      title: "Checkouts",
+      altSummary: "Checkouts by month",
+      xUnit: "Month",
+      yUnit: "Checkouts",
+      paletteIndex: 0,
+      theme: "light" as const,
+      sortMode: "source" as const
+    };
     const msg = formatPointAnnouncement(
       { index: 1, label: "Feb", xNumeric: null, value: 1510, rawRow: ["Feb", "1510"] },
       1,
       8,
-      {
-        chartType: "bar",
-        xCol: 0,
-        yCol: 1,
-        title: "Checkouts",
-        altSummary: "Checkouts by month",
-        xUnit: "Month",
-        yUnit: "Checkouts",
-        paletteIndex: 0
-      },
+      baseCfg,
       440
     );
     expect(msg).toContain("Point 2 of 8: Month Feb, 1510 Checkouts (440 Hz).");
+
+    const multiMsg = formatPointAnnouncement(
+      { index: 1, label: "Feb", xNumeric: null, value: 2410, rawRow: ["Feb", "2410"] },
+      1,
+      10,
+      { ...baseCfg, yUnit: "kWh" },
+      312,
+      "Generated kWh"
+    );
+    expect(multiMsg).toBe("Series Generated kWh · Point 2 of 10: Month Feb, 2410 kWh (312 Hz).");
   });
 });
