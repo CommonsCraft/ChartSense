@@ -8,3 +8,8 @@
 - [x] Add Light Standard, Dark High-Contrast, and Print Monochrome WCAG-verified themes across SVG, HTML exports & audit (`v0.2.0`)
 - [x] Add aligned row sorting (`label`/`value`), `PLOT_X_INSET = 16` focus-ring clearance, and mobile table scroll wrapper (`v0.2.0`)
 - [x] Add Python CLI multi-series/theme/sort parity (`chartsense_render.py`) and expand Vitest, CLI & Playwright Stage 2 QA (`v0.2.0`)
+- [x] [P1 | Miles | 🐛 Data Accuracy & A11y] `trendSummary.ts`: compute `direction` (`rising`/`falling`/`steady`) from unsorted `sourceIndex` order and disclose active display sort order (`v0.3.0`).
+- [x] [P1 | Miles | 🎨 Visual QA & Category Parity] `axisScale.ts` + `shellTemplate.ts` + `main.css`: snap Y-axis grid ticks to nice round intervals, widen `"Sample civic dataset"` native `<select>` across 2 columns, and balance 4-col desktop rows (`v0.3.0`).
+- [x] Add threshold/target reference line annotations with contrast-verified pill labels, axis-bound expansion, and attainment summary counts (`v0.3.0`).
+- [x] Add tactile high-legibility `@media print` 1-inch margin stylesheet (`Atkinson Hyperlegible` fallback) to workbench and exported HTML bundles (`v0.3.0`).
+- [x] Add offline 16-bit mono PCM `.wav` sonification stem export (`wavExport.ts` + `chartsense_audio.py` + `--out-wav`) and CLI parity tests (`v0.3.0`).

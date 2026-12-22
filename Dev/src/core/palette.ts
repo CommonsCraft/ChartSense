@@ -25,6 +25,7 @@ export interface ChartTheme {
   focusRing: string;
   markerOutline: string;
   patternAccent: string;
+  threshold: string;
   swatches: readonly PaletteSwatch[];
   strokeDashes: readonly string[];
 }
@@ -176,6 +177,7 @@ export const CHART_THEMES: Record<ChartThemeId, ChartTheme> = {
     focusRing: CHART_INK,
     markerOutline: "#ffffff",
     patternAccent: "#ffffff",
+    threshold: "#9E1F36",
     swatches: OKABE_ITO_PALETTE,
     strokeDashes: SERIES_DASHES
   },
@@ -190,6 +192,7 @@ export const CHART_THEMES: Record<ChartThemeId, ChartTheme> = {
     focusRing: "#facc15",
     markerOutline: "#0b1020",
     patternAccent: "#0b1020",
+    threshold: "#FACC15",
     swatches: DARK_HC_SWATCHES,
     strokeDashes: SERIES_DASHES
   },
@@ -204,6 +207,7 @@ export const CHART_THEMES: Record<ChartThemeId, ChartTheme> = {
     focusRing: "#000000",
     markerOutline: "#ffffff",
     patternAccent: "#ffffff",
+    threshold: "#000000",
     swatches: PRINT_MONO_SWATCHES,
     strokeDashes: SERIES_DASHES
   }

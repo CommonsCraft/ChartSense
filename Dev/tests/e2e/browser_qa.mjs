@@ -1,5 +1,5 @@
 // @module: chartsense.tests.e2e.browser_qa
-// @purpose: Live visible Chrome E2E verification against built ChartSense v0.2.0 PWA bundle on 127.0.0.1.
+// @purpose: Live visible Chrome E2E verification against built ChartSense v0.3.0 PWA bundle on 127.0.0.1.
 // @depends-on: playwright-core, node:http, node:fs, node:path
 // @exports: none
 
@@ -108,11 +108,61 @@ async function main() {
       throw new Error(`Expected 4 table columns (Month + 3 series), got ${colCount}`);
     }
 
+    const customComboboxCount = await page.evaluate(
+      () => document.querySelectorAll('[role="combobox"], [role="listbox"]').length
+    );
+    if (customComboboxCount !== 0) {
+      throw new Error(`Expected 0 custom comboboxes, found ${customComboboxCount}`);
+    }
+
+    const sampleSelectWidth = await page.evaluate(() => {
+      const sel = document.getElementById("select-sample");
+      return sel ? sel.getBoundingClientRect().width : 0;
+    });
+    if (sampleSelectWidth < 320) {
+      throw new Error(
+        `Expected wide sample select (>=320px), got ${sampleSelectWidth.toFixed(1)}px`
+      );
+    }
+
+    const svgTicksText = await page.evaluate(() => {
+      return [...document.querySelectorAll("#chart-stage svg text")].map((el) =>
+        (el.textContent || "").trim()
+      );
+    });
+    for (const expectedTick of ["0", "500", "1,000", "1,500", "2,000"]) {
+      if (!svgTicksText.includes(expectedTick)) {
+        throw new Error(`Missing nice Y-axis tick '${expectedTick}' in ${svgTicksText.join(", ")}`);
+      }
+    }
+    if (svgTicksText.includes("395") || svgTicksText.includes("1,580")) {
+      throw new Error(`Found jagged unrounded Y-axis tick in ${svgTicksText.join(", ")}`);
+    }
+
     await page.selectOption("#select-sort", "value-desc");
     await page.waitForTimeout(200);
     const firstRowLabel = await page.locator("#data-table tbody tr th").first().textContent();
     if (firstRowLabel !== "Jun") {
       throw new Error(`Expected sorted top row 'Jun', got '${firstRowLabel}'`);
+    }
+    const sortedSummary = (await page.textContent("#trend-summary")) || "";
+    if (
+      !sortedSummary.includes("rising overall in source order") ||
+      sortedSummary.includes("falling overall")
+    ) {
+      throw new Error(`Sort-invariant trend summary failed: ${sortedSummary}`);
+    }
+
+    await page.fill("#chart-threshold-value", "1200");
+    await page.fill("#chart-threshold-label", "Branch Goal");
+    await page.waitForTimeout(150);
+    const thresholdCount = await page.locator("#chart-stage svg .cs-threshold").count();
+    if (thresholdCount !== 1) {
+      throw new Error(`Expected 1 SVG threshold marker, got ${thresholdCount}`);
+    }
+    const thresholdSummary = (await page.textContent("#trend-summary")) || "";
+    if (!thresholdSummary.includes("Branch Goal (1,200 Items)")) {
+      throw new Error(`Expected threshold note in summary, got: ${thresholdSummary}`);
     }
 
     await page.locator('button[data-move-index="1"][data-move-delta="-1"]').click();
@@ -147,9 +197,28 @@ async function main() {
     if (
       !htmlContent.includes("autonomously operated by <strong>Miles</strong>") ||
       !htmlContent.includes("#0b1020") ||
-      !htmlContent.includes("3 series")
+      !htmlContent.includes("3 series") ||
+      !htmlContent.includes("@page { margin: 1in; }") ||
+      !htmlContent.includes("Atkinson Hyperlegible")
     ) {
-      throw new Error("Exported HTML missing AI disclosure, dark-hc theme, or multi-series note.");
+      throw new Error(
+        "Exported HTML missing AI disclosure, dark-hc theme, multi-series note, or print CSS."
+      );
+    }
+
+    const [wavDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.click("#btn-export-wav")
+    ]);
+    const wavPath = path.join(ARTIFACT_DIR, "exported_sonify.wav");
+    await wavDownload.saveAs(wavPath);
+    const wavBuf = fs.readFileSync(wavPath);
+    if (
+      wavBuf.length <= 1000 ||
+      wavBuf.subarray(0, 4).toString("ascii") !== "RIFF" ||
+      wavBuf.subarray(8, 12).toString("ascii") !== "WAVE"
+    ) {
+      throw new Error(`Invalid WAV download: ${wavBuf.length} bytes`);
     }
 
     const [svgDownload] = await Promise.all([
@@ -198,7 +267,16 @@ async function main() {
         `Browser errors: console=${consoleErrors.join("; ")} page=${pageErrors.join("; ")}`
       );
     }
-    console.log(JSON.stringify({ ok: true, version: "0.2.0", wcagCount, pwaStatus, shotPath }));
+    console.log(
+      JSON.stringify({
+        ok: true,
+        version: "0.3.0",
+        wcagCount,
+        pwaStatus,
+        wavBytes: wavBuf.length,
+        shotPath
+      })
+    );
   } finally {
     await browser.close();
     server.close();

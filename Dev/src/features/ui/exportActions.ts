@@ -1,6 +1,6 @@
 // @module: chartsense.features.ui.exportActions
-// @purpose: Local file import/export action wiring for ChartSense multi-series HTML bundles, SVGs, CSVs, and project JSON.
-// @depends-on: chartsense.core.types, chartsense.core.storage, chartsense.features.chart.trendSummary, chartsense.features.export.bundleExport, chartsense.features.ui.announcer
+// @purpose: Local file import/export action wiring for ChartSense multi-series HTML bundles, SVGs, WAV stems, CSVs, and project JSON.
+// @depends-on: chartsense.core.types, chartsense.core.storage, chartsense.features.chart.trendSummary, chartsense.features.export.bundleExport, chartsense.features.sonify.wavExport, chartsense.features.ui.announcer
 // @exports: ExportPorts, wireFileActions
 
 import { createDefaultState } from "../../core/storage";
@@ -17,6 +17,7 @@ import {
   buildMultiSeriesSvg,
   buildProjectJson
 } from "../export/bundleExport";
+import { buildSonificationWav } from "../sonify/wavExport";
 import type { AriaAnnouncer } from "./announcer";
 
 export interface ExportPorts {
@@ -24,11 +25,12 @@ export interface ExportPorts {
   announcer: AriaAnnouncer;
   getState: () => ChartState;
   getDataset: () => MultiSeriesDataset;
+  getActiveSeriesIndex: () => number;
   onLoadCsv: (csvText: string, fileName: string) => void;
   onLoadProject: (nextState: ChartState, fileName: string) => void;
 }
 
-function triggerDownload(filename: string, content: string, mimeType: string): void {
+function triggerDownload(filename: string, content: BlobPart, mimeType: string): void {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -60,11 +62,32 @@ export function wireFileActions(ports: ExportPorts): void {
   q("btn-export-html").addEventListener("click", () => {
     const st = ports.getState();
     const dataset = ports.getDataset();
-    const primaryPts = dataset.series[0]?.points ?? [];
-    const summary = computeTrendSummary(primaryPts, dataset.missingCount, st.config.yUnit);
+    const activeSeries = dataset.series[ports.getActiveSeriesIndex()] ?? dataset.series[0];
+    const summaryPts = activeSeries?.points ?? [];
+    const summary = computeTrendSummary(
+      summaryPts,
+      dataset.missingCount,
+      st.config.yUnit,
+      st.config.sortMode,
+      st.config.thresholdValue,
+      st.config.thresholdLabel
+    );
     const html = buildMultiSeriesHtmlBundle(dataset, st.config, summary);
     triggerDownload(`${slugBase(st.config.title)}.html`, html, "text/html;charset=utf-8");
     ports.announcer.announceImmediate("Exported accessible HTML + table bundle.");
+  });
+
+  q("btn-export-wav").addEventListener("click", () => {
+    const st = ports.getState();
+    const dataset = ports.getDataset();
+    const activeSeries = dataset.series[ports.getActiveSeriesIndex()] ?? dataset.series[0];
+    const wavBytes = buildSonificationWav(activeSeries?.points ?? [], st.sonify);
+    const wavBuffer = wavBytes.buffer.slice(
+      wavBytes.byteOffset,
+      wavBytes.byteOffset + wavBytes.byteLength
+    ) as ArrayBuffer;
+    triggerDownload(`${slugBase(st.config.title)}.wav`, wavBuffer, "audio/wav");
+    ports.announcer.announceImmediate("Exported offline WAV audio stem.");
   });
 
   q("btn-export-svg").addEventListener("click", () => {
@@ -105,6 +128,7 @@ export function wireFileActions(ports: ExportPorts): void {
         parsed.config.sortMode === "value-desc"
           ? parsed.config.sortMode
           : "source";
+      const rawThreshold = parsed.config.thresholdValue;
       const nextConfig: ChartConfig = {
         ...fallback.config,
         ...parsed.config,
@@ -112,7 +136,11 @@ export function wireFileActions(ports: ExportPorts): void {
           ? parsed.config.extraYCols.filter((n): n is number => Number.isInteger(n) && n >= 0)
           : [],
         theme: nextTheme,
-        sortMode: nextSort
+        sortMode: nextSort,
+        thresholdValue:
+          typeof rawThreshold === "number" && Number.isFinite(rawThreshold) ? rawThreshold : null,
+        thresholdLabel:
+          typeof parsed.config.thresholdLabel === "string" ? parsed.config.thresholdLabel : ""
       };
       ports.onLoadProject(
         {

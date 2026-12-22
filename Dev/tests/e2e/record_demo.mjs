@@ -1,5 +1,5 @@
 // @module: chartsense.tests.e2e.record_demo
-// @purpose: Records a short 1280x720 video walkthrough of ChartSense v0.2.0 multi-series and theme features.
+// @purpose: Records a short 1280x720 video walkthrough of ChartSense v0.3.0 nice ticks, sort-invariant summaries, threshold lines, and themes.
 // @depends-on: playwright-core, node:http, node:fs, node:path
 // @exports: none
 
@@ -68,23 +68,24 @@ async function main() {
 
   try {
     const context = await browser.newContext({
-      viewport: { width: 1280, height: 720 },
+      viewport: { width: 1280, height: 860 },
       recordVideo: { dir: OUT_DIR, size: { width: 1280, height: 720 } }
     });
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "networkidle" });
     await page.waitForTimeout(700);
 
-    const centerChart = async () => {
+    const frameChartPanel = async () => {
       await page.evaluate(() => {
-        const el = document.getElementById("chart-stage");
-        if (el) el.scrollIntoView({ block: "center", behavior: "instant" });
+        const el = document.getElementById("trend-summary");
+        if (el) el.scrollIntoView({ block: "end", behavior: "instant" });
+        window.scrollBy({ top: 18, behavior: "instant" });
       });
     };
 
     await page.selectOption("#select-sample", "branch-circulation");
     await page.click("#btn-load-sample");
-    await centerChart();
+    await frameChartPanel();
     await page.locator("#chart-stage").focus();
     await page.keyboard.press("ArrowRight");
     await page.waitForTimeout(650);
@@ -95,17 +96,23 @@ async function main() {
 
     await page.selectOption("#select-theme", "dark-hc");
     await page.selectOption("#select-sort", "value-desc");
-    await centerChart();
-    await page.waitForTimeout(1200);
+    await page.fill("#chart-threshold-value", "1200");
+    await page.fill("#chart-threshold-label", "Branch Goal");
+    await frameChartPanel();
+    await page.waitForTimeout(1400);
 
     await page.selectOption("#select-sample", "town-solar");
     await page.click("#btn-load-sample");
     await page.selectOption("#select-theme", "print-mono");
-    await centerChart();
-    await page.waitForTimeout(1200);
+    await frameChartPanel();
+    await page.waitForTimeout(1400);
 
-    await page.locator("#wcag-panel").scrollIntoViewIfNeeded();
-    await page.waitForTimeout(900);
+    await page.evaluate(() => {
+      const el = document.getElementById("wcag-panel");
+      if (el) el.scrollIntoView({ block: "start", behavior: "instant" });
+      window.scrollBy({ top: -16, behavior: "instant" });
+    });
+    await page.waitForTimeout(1000);
 
     const video = page.video();
     await context.close();

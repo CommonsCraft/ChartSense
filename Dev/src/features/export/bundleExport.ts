@@ -129,7 +129,15 @@ export function buildMultiSeriesHtmlBundle(
       .cs-table th, .cs-table td { border: 1px solid ${borderCol}; padding: 0.45rem 0.65rem; text-align: left; }
       .cs-table thead th { background: ${thBg}; }
       footer { margin-top: 1.5rem; font-size: 0.85rem; color: ${theme.muted}; border-top: 1px solid ${borderCol}; padding-top: 0.75rem; }
-      @media print { body { background: #ffffff; color: #000000; } figure { border-color: #000000; } }
+      @page { margin: 1in; }
+      @media print {
+        body { margin: 0; max-width: none; background: #ffffff !important; color: #000000 !important; font-family: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif; font-size: 12pt; line-height: 1.55; letter-spacing: 0.015em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        figure { border: 1.5pt solid #000000; break-inside: avoid; background: #ffffff !important; }
+        .cs-summary { background: #ffffff !important; color: #000000 !important; border: 1pt solid #000000; border-left-width: 4pt; }
+        .cs-table th, .cs-table td { border: 1pt solid #000000; color: #000000 !important; background: #ffffff !important; }
+        .cs-table tr { break-inside: avoid; }
+        footer { color: #000000 !important; border-top: 1pt solid #000000; }
+      }
     </style>
   </head>
   <body>
@@ -159,5 +167,5 @@ export function buildAccessibleHtmlBundle(
 }
 
 export function buildProjectJson(state: ChartState): string {
-  return JSON.stringify({ app: "ChartSense", version: "0.2.0", ...state }, null, 2);
+  return JSON.stringify({ app: "ChartSense", version: "0.3.0", ...state }, null, 2);
 }

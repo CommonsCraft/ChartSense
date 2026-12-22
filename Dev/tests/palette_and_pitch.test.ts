@@ -12,6 +12,7 @@ import {
   OKABE_ITO_PALETTE
 } from "../src/core/palette";
 import { formatPointAnnouncement, mapValueToHz } from "../src/features/sonify/pitchMap";
+import { buildSonificationWav, WAV_SAMPLE_RATE } from "../src/features/sonify/wavExport";
 
 describe("Multi-theme contrast and pitch mapping", () => {
   it("meets WCAG AA graphical (>=3:1) and ink (>=4.5:1) contrast ratios across all 3 themes", () => {
@@ -22,6 +23,7 @@ describe("Multi-theme contrast and pitch mapping", () => {
     for (const theme of Object.values(CHART_THEMES)) {
       expect(contrastRatio(theme.ink, theme.bg)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(theme.muted, theme.bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(theme.threshold, theme.bg)).toBeGreaterThanOrEqual(4.5);
       for (const swatch of theme.swatches) {
         expect(contrastRatio(swatch.hex, theme.bg)).toBeGreaterThanOrEqual(3.0);
       }
@@ -59,7 +61,9 @@ describe("Multi-theme contrast and pitch mapping", () => {
       yUnit: "Checkouts",
       paletteIndex: 0,
       theme: "light" as const,
-      sortMode: "source" as const
+      sortMode: "source" as const,
+      thresholdValue: null,
+      thresholdLabel: ""
     };
     const msg = formatPointAnnouncement(
       { index: 1, label: "Feb", xNumeric: null, value: 1510, rawRow: ["Feb", "1510"] },
@@ -79,5 +83,45 @@ describe("Multi-theme contrast and pitch mapping", () => {
       "Generated kWh"
     );
     expect(multiMsg).toBe("Series Generated kWh · Point 2 of 10: Month Feb, 2410 kWh (312 Hz).");
+  });
+
+  it("synthesizes a valid non-silent 16-bit mono PCM WAV sonification stem", () => {
+    const pts = [
+      { index: 0, label: "Jan", xNumeric: null, value: 100, rawRow: [] },
+      { index: 1, label: "Feb", xNumeric: null, value: 250, rawRow: [] },
+      { index: 2, label: "Mar", xNumeric: null, value: 400, rawRow: [] }
+    ];
+    const wav = buildSonificationWav(pts, {
+      scaleMode: "linear",
+      minHz: 220,
+      maxHz: 880,
+      stepMs: 250
+    });
+    const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+    const magic = String.fromCharCode(...wav.slice(0, 4));
+    const waveId = String.fromCharCode(...wav.slice(8, 12));
+    expect(magic).toBe("RIFF");
+    expect(waveId).toBe("WAVE");
+    expect(view.getUint16(22, true)).toBe(1);
+    expect(view.getUint32(24, true)).toBe(WAV_SAMPLE_RATE);
+    expect(view.getUint16(34, true)).toBe(16);
+
+    const expectedSamples = 3 * Math.round((WAV_SAMPLE_RATE * 250) / 1000);
+    expect(view.getUint32(40, true)).toBe(expectedSamples * 2);
+
+    let peak = 0;
+    for (let offset = 44; offset + 1 < wav.byteLength; offset += 2) {
+      peak = Math.max(peak, Math.abs(view.getInt16(offset, true)));
+    }
+    expect(peak).toBeGreaterThan(1000);
+
+    const emptyWav = buildSonificationWav([], {
+      scaleMode: "linear",
+      minHz: 220,
+      maxHz: 880,
+      stepMs: 250
+    });
+    expect(String.fromCharCode(...emptyWav.slice(0, 4))).toBe("RIFF");
+    expect(emptyWav.byteLength).toBeGreaterThan(44);
   });
 });

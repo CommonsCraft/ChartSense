@@ -24,7 +24,9 @@ const MULTI_CONFIG: ChartConfig = {
   yUnit: "Items",
   paletteIndex: 0,
   theme: "light",
-  sortMode: "source"
+  sortMode: "source",
+  thresholdValue: null,
+  thresholdLabel: ""
 };
 
 describe("CSV/TSV parser, multi-series transforms, and trend summary", () => {
@@ -90,5 +92,35 @@ describe("CSV/TSV parser, multi-series transforms, and trend summary", () => {
 
     const byValueAsc = extractMultiSeries(table, { ...MULTI_CONFIG, sortMode: "value-asc" });
     expect(byValueAsc.categories).toEqual(["Jan", "Mar", "Feb"]);
+  });
+
+  it("keeps trend direction invariant across every display sort mode and reports threshold counts", () => {
+    const csv =
+      "Month,Print Books,Audio\nJan,980,410\nFeb,1040,460\nMar,1190,520\nApr,1280,585\nMay,1395,640\nJun,1580,730";
+    const table = parseDelimitedText(csv);
+    const modes = ["source", "label-asc", "label-desc", "value-asc", "value-desc"] as const;
+
+    for (const sortMode of modes) {
+      const ds = extractMultiSeries(table, { ...MULTI_CONFIG, sortMode });
+      const summary = computeTrendSummary(
+        ds.series[0]!.points,
+        ds.missingCount,
+        "Items",
+        sortMode,
+        1200,
+        "Branch Goal"
+      );
+      expect(summary.direction).toBe("rising");
+      expect(summary.min).toBe(980);
+      expect(summary.max).toBe(1580);
+      expect(summary.mean).toBeCloseTo(1244.1667, 2);
+      expect(summary.median).toBe(1235);
+      expect(summary.sentence).toContain("3 of 6 meet or exceed Branch Goal (1,200 Items).");
+      if (sortMode === "value-desc") {
+        expect(summary.sentence).toContain(
+          "rising overall in source order; displayed sorted by Primary Value High → Low"
+        );
+      }
+    }
   });
 });

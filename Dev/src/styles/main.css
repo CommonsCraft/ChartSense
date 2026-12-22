@@ -134,9 +134,13 @@ textarea:focus-visible,
 .controls-grid,
 .meta-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.85rem;
   margin-bottom: 0.85rem;
+}
+
+.field-span-2 {
+  grid-column: span 2;
 }
 
 .compare-fieldset {
@@ -267,6 +271,15 @@ textarea:focus-visible,
 .inline-row {
   display: flex;
   gap: 0.4rem;
+}
+
+.inline-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.inline-row .btn {
+  flex-shrink: 0;
 }
 
 .audio-bar {
@@ -412,8 +425,89 @@ textarea:focus-visible,
   color: var(--muted);
 }
 
+@media (max-width: 899px) {
+  .controls-grid,
+  .meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 720px) {
   .data-input-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 599px) {
+  .controls-grid,
+  .meta-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .field-span-2 {
+    grid-column: span 1;
+  }
+}
+
+@page {
+  margin: 1in;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-family: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+    font-size: 12pt;
+    line-height: 1.55;
+    letter-spacing: 0.015em;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .skip-link,
+  .header-actions,
+  [aria-label="Data source and chart settings"],
+  .audio-bar,
+  .status-line,
+  #wcag-panel {
+    display: none !important;
+  }
+
+  .wrap {
+    width: 100%;
+    margin: 0;
+  }
+
+  .studio-header,
+  .panel,
+  .studio-footer {
+    border-color: #000000 !important;
+    background: #ffffff !important;
+    padding-inline: 0;
+  }
+
+  .panel {
+    border: 1.5pt solid #000000;
+    padding: 0.75rem;
+    break-inside: avoid;
+  }
+
+  .summary-callout {
+    background: #ffffff !important;
+    border: 1pt solid #000000;
+    border-left-width: 4pt;
+    color: #000000 !important;
+  }
+
+  .cs-table th,
+  .cs-table td {
+    border: 1pt solid #000000;
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
+
+  .cs-table tr {
+    break-inside: avoid;
   }
 }

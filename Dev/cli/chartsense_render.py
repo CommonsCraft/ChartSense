@@ -2,12 +2,13 @@
 # @module: chartsense.cli.chartsense_render
 # @purpose: Themed single- and multi-series SVG and accessible HTML rendering helpers for ChartSense CLI.
 # @depends-on: dataclasses, html, math, typing
-# @exports: THEME_SPECS, DASHES, PLOT_X_INSET, CliPoint, CliSeries, contrast_ratio, render_svg_chart, render_html_bundle
-"""Zero-dependency SVG & HTML renderer with multi-series and 3 WCAG themes."""
+# @exports: THEME_SPECS, DASHES, PLOT_X_INSET, CliPoint, CliSeries, contrast_ratio, compute_nice_axis, render_svg_chart, render_html_bundle
+"""Zero-dependency SVG & HTML renderer with multi-series, nice ticks, threshold lines & 3 WCAG themes."""
 
 from __future__ import annotations
 
 import html
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,6 +27,7 @@ THEME_SPECS: dict[str, dict[str, Any]] = {
         "axis": "#111827",
         "outline": "#ffffff",
         "accent": "#ffffff",
+        "threshold": "#9E1F36",
         "page_bg": "#ffffff",
         "summary_bg": "#f1f5f9",
         "border": "#cbd5e1",
@@ -41,6 +43,7 @@ THEME_SPECS: dict[str, dict[str, Any]] = {
         "axis": "#f8fafc",
         "outline": "#0b1020",
         "accent": "#0b1020",
+        "threshold": "#FACC15",
         "page_bg": "#050914",
         "summary_bg": "#131c31",
         "border": "#334155",
@@ -56,6 +59,7 @@ THEME_SPECS: dict[str, dict[str, Any]] = {
         "axis": "#000000",
         "outline": "#ffffff",
         "accent": "#ffffff",
+        "threshold": "#000000",
         "page_bg": "#ffffff",
         "summary_bg": "#f1f5f9",
         "border": "#cbd5e1",
@@ -72,6 +76,7 @@ class CliPoint:
     index: int
     label: str
     value: float
+    source_index: int = 0
 
 
 @dataclass(slots=True, frozen=True)
@@ -94,6 +99,69 @@ def contrast_ratio(hex_a: str, hex_b: str) -> float:
     """Return WCAG relative luminance contrast ratio between two hex colors."""
     la, lb = _lum(hex_a), _lum(hex_b)
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def _format_tick(val: float) -> str:
+    if abs(val) >= 1000:
+        return f"{val:,.0f}" if val == int(val) else f"{val:,.1f}"
+    return f"{val:g}"
+
+
+def compute_nice_axis(
+    raw_min: float,
+    raw_max: float,
+    is_bar: bool,
+    extra_val: float | None = None,
+) -> tuple[float, float, list[float]]:
+    """Compute clean round Y-axis bounds and 4–6 evenly spaced ticks."""
+    min_val = raw_min if math.isfinite(raw_min) else 0.0
+    max_val = raw_max if math.isfinite(raw_max) else 1.0
+    if extra_val is not None and math.isfinite(extra_val):
+        min_val = min(min_val, extra_val)
+        max_val = max(max_val, extra_val)
+    if is_bar:
+        min_val = min(0.0, min_val)
+    if max_val <= min_val:
+        max_val = min_val + 1.0
+
+    span = max_val - min_val
+    base_exp = math.floor(math.log10(span))
+    best_in: tuple[float, float, float, float, int] | None = None
+    best_fb: tuple[int, float, float, float, int] | None = None
+
+    for exp in (base_exp - 1, base_exp, base_exp + 1):
+        scale = 10.0**exp
+        for mult in (1.0, 2.0, 2.5, 5.0):
+            step = float(f"{mult * scale:.12g}")
+            if step <= 0.0 or not math.isfinite(step):
+                continue
+            nice_min = (
+                0.0
+                if (is_bar and min_val >= 0.0)
+                else math.floor(min_val / step) * step
+            )
+            nice_max = math.ceil(max_val / step) * step
+            if nice_max <= nice_min:
+                nice_max = nice_min + step
+            tick_count = round((nice_max - nice_min) / step) + 1
+            waste = (nice_max - nice_min) / span
+            if 4 <= tick_count <= 6 and (best_in is None or waste < best_in[0]):
+                best_in = (waste, nice_min, nice_max, step, tick_count)
+            dist = abs(tick_count - 5)
+            cand_fb = (dist, waste, nice_min, nice_max, tick_count)
+            if best_fb is None or cand_fb[:2] < best_fb[:2]:
+                best_fb = cand_fb
+
+    if best_in is not None:
+        _, nice_min, nice_max, step, tick_count = best_in
+    elif best_fb is not None:
+        _, _, nice_min, nice_max, tick_count = best_fb
+        step = (nice_max - nice_min) / max(1, tick_count - 1)
+    else:
+        nice_min, nice_max, step, tick_count = min_val, max_val, span / 4.0, 5
+
+    ticks = [float(f"{nice_min + i * step:.12g}") for i in range(tick_count)]
+    return float(f"{nice_min:.12g}"), float(f"{nice_max:.12g}"), ticks
 
 
 def _pattern_xml(idx: int, pat: str, fill: str, stroke: str, accent: str) -> str:
@@ -215,6 +283,8 @@ def render_svg_chart(
     x_unit: str,
     y_unit: str,
     theme_id: str = "light",
+    threshold: float | None = None,
+    threshold_label: str = "",
 ) -> str:
     """Build accessible single- or multi-series SVG using the selected theme."""
     theme = THEME_SPECS.get(theme_id, THEME_SPECS["light"])
@@ -232,13 +302,39 @@ def render_svg_chart(
 
     pad_t = 92 if len(series_list) > 1 else 66
     plot_w, plot_h = w - pad_l - pad_r, h - pad_t - pad_b
-    min_y = min(0.0, min(all_vals)) if chart_type == "bar" else min(all_vals)
-    max_y = max(all_vals) if max(all_vals) != min_y else min_y + 1.0
+    min_y, max_y, ticks = compute_nice_axis(
+        min(all_vals), max(all_vals), chart_type == "bar", threshold
+    )
     zero_y = (
         pad_t
         + plot_h
         - ((max(min_y, min(max_y, 0.0)) - min_y) / (max_y - min_y)) * plot_h
     )
+    grid_lines = []
+    for tick_val in ticks:
+        py = pad_t + plot_h - ((tick_val - min_y) / (max_y - min_y)) * plot_h
+        grid_lines.append(
+            f'<line x1="{pad_l}" y1="{py:.1f}" x2="{w - pad_r}" y2="{py:.1f}" stroke="{theme["grid"]}" stroke-width="1" />'
+            f'<text x="{pad_l - 8}" y="{py + 4:.1f}" text-anchor="end" font-family="system-ui, sans-serif" font-size="11.5" fill="{theme["muted"]}">{html.escape(_format_tick(tick_val), quote=True)}</text>'
+        )
+
+    threshold_xml = ""
+    if threshold is not None and math.isfinite(threshold):
+        ty = pad_t + plot_h - ((threshold - min_y) / (max_y - min_y)) * plot_h
+        unit_suffix = f" {y_unit.strip()}" if y_unit.strip() else ""
+        label_base = threshold_label.strip() or "Target"
+        full_text = f"{label_base}: {_format_tick(threshold)}{unit_suffix}"
+        pill_w = min(260.0, max(88.0, len(full_text) * 6.8 + 16.0))
+        pill_x = w - pad_r - pill_w - 4.0
+        pill_y = ty - 23.0 if ty >= pad_t + 26.0 else ty + 5.0
+        esc_full = html.escape(full_text, quote=True)
+        threshold_xml = (
+            f'  <g class="cs-threshold" aria-label="{esc_full}">'
+            f'<line x1="{pad_l}" y1="{ty:.1f}" x2="{w - pad_r}" y2="{ty:.1f}" stroke="{theme["threshold"]}" stroke-width="2.2" stroke-dasharray="10 4 2 4" />'
+            f'<rect x="{pill_x:.1f}" y="{pill_y:.1f}" width="{pill_w:.1f}" height="19" rx="4" fill="{theme["bg"]}" fill-opacity="0.92" stroke="{theme["threshold"]}" stroke-width="1" />'
+            f'<text x="{pill_x + pill_w - 8.0:.1f}" y="{pill_y + 13.0:.1f}" text-anchor="end" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="{theme["threshold"]}">{esc_full}</text>'
+            "</g>"
+        )
 
     patterns = [
         _pattern_xml(
@@ -266,24 +362,30 @@ def render_svg_chart(
     )
 
     subtitle = f"{theme['name']} · {len(series_list)} series · {chart_type.upper()}"
-    return "\n".join(
+    lines = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="cs-title cs-desc" viewBox="0 0 {w} {h}">',
+        f'  <title id="cs-title">{safe_title}</title>',
+        f'  <desc id="cs-desc">{safe_alt}</desc>',
+        f"  <defs>{''.join(patterns)}</defs>",
+        f'  <rect width="{w}" height="{h}" fill="{theme["bg"]}" />',
+        f'  <text x="{pad_l}" y="28" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="{theme["ink"]}">{safe_title}</text>',
+        f'  <text x="{pad_l}" y="46" font-family="system-ui, sans-serif" font-size="12" fill="{theme["muted"]}">{html.escape(subtitle, quote=True)}</text>',
+        f"  {''.join(legend)}",
+        f"  {' '.join(grid_lines)}",
+        f'  <line x1="{pad_l}" y1="{pad_t}" x2="{pad_l}" y2="{h - pad_b}" stroke="{theme["axis"]}" stroke-width="1.5" />',
+        f'  <line x1="{pad_l}" y1="{h - pad_b}" x2="{w - pad_r}" y2="{h - pad_b}" stroke="{theme["axis"]}" stroke-width="1.5" />',
+        f"  {' '.join(marks)}",
+    ]
+    if threshold_xml:
+        lines.append(threshold_xml)
+    lines.extend(
         [
-            f'<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="cs-title cs-desc" viewBox="0 0 {w} {h}">',
-            f'  <title id="cs-title">{safe_title}</title>',
-            f'  <desc id="cs-desc">{safe_alt}</desc>',
-            f"  <defs>{''.join(patterns)}</defs>",
-            f'  <rect width="{w}" height="{h}" fill="{theme["bg"]}" />',
-            f'  <text x="{pad_l}" y="28" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="{theme["ink"]}">{safe_title}</text>',
-            f'  <text x="{pad_l}" y="46" font-family="system-ui, sans-serif" font-size="12" fill="{theme["muted"]}">{html.escape(subtitle, quote=True)}</text>',
-            f"  {''.join(legend)}",
-            f'  <line x1="{pad_l}" y1="{pad_t}" x2="{pad_l}" y2="{h - pad_b}" stroke="{theme["axis"]}" stroke-width="1.5" />',
-            f'  <line x1="{pad_l}" y1="{h - pad_b}" x2="{w - pad_r}" y2="{h - pad_b}" stroke="{theme["axis"]}" stroke-width="1.5" />',
-            f"  {' '.join(marks)}",
             f'  <text x="{pad_l + plot_w / 2:.1f}" y="{h - 16}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="{theme["ink"]}">{html.escape(x_unit or "Category", quote=True)}</text>',
             f'  <text x="18" y="{pad_t + plot_h / 2:.1f}" transform="rotate(-90 18 {pad_t + plot_h / 2:.1f})" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="{theme["ink"]}">{html.escape(y_unit or "Value", quote=True)}</text>',
             "</svg>",
         ]
     )
+    return "\n".join(lines)
 
 
 def render_html_bundle(
@@ -321,7 +423,7 @@ def render_html_bundle(
             "<!doctype html>",
             '<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />',
             f"<title>{safe_title}</title>",
-            f"<style>body{{font-family:system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:{theme['ink']};background:{theme['page_bg']}}}figure{{margin:0;border:1px solid {theme['border']};padding:1.25rem;border-radius:10px;background:{theme['bg']}}}p.s{{background:{theme['summary_bg']};padding:.7rem .9rem;border-radius:4px}}table{{width:100%;border-collapse:collapse;margin-top:.75rem}}th,td{{border:1px solid {theme['border']};padding:.4rem .6rem;text-align:left}}footer{{margin-top:1rem;font-size:.85rem;color:{theme['muted']}}}</style></head><body>",
+            f"<style>body{{font-family:system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:{theme['ink']};background:{theme['page_bg']}}}figure{{margin:0;border:1px solid {theme['border']};padding:1.25rem;border-radius:10px;background:{theme['bg']}}}p.s{{background:{theme['summary_bg']};padding:.7rem .9rem;border-radius:4px}}table{{width:100%;border-collapse:collapse;margin-top:.75rem}}th,td{{border:1px solid {theme['border']};padding:.4rem .6rem;text-align:left}}footer{{margin-top:1rem;font-size:.85rem;color:{theme['muted']}}}@page{{margin:1in}}@media print{{body{{margin:0;max-width:none;background:#fff!important;color:#000!important;font-family:'Atkinson Hyperlegible','Segoe UI',system-ui,sans-serif;font-size:12pt;line-height:1.55;letter-spacing:.015em}}figure{{border:1.5pt solid #000;break-inside:avoid;background:#fff!important}}p.s,th,td{{background:#fff!important;color:#000!important;border:1pt solid #000}}tr{{break-inside:avoid}}footer{{color:#000!important;border-top:1pt solid #000}}}}</style></head><body>",
             f"<figure>{svg}<figcaption>{safe_alt}</figcaption>",
             f'<p class="s"><strong>Summary:</strong> {html.escape(str(summary.get("sentence", "")), quote=True)}</p>',
             f"<details open><summary>Accessible Data Table ({len(categories)} rows × {len(series_list)} series)</summary>",

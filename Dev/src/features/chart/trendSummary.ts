@@ -3,7 +3,15 @@
 // @depends-on: chartsense.core.types
 // @exports: computeTrendSummary, formatCompactNumber
 
-import type { DataPoint, TrendSummary } from "../../core/types";
+import type { DataPoint, SortMode, TrendSummary } from "../../core/types";
+
+const SORT_LABELS: Record<SortMode, string> = {
+  source: "Source Order",
+  "label-asc": "Label A → Z",
+  "label-desc": "Label Z → A",
+  "value-asc": "Primary Value Low → High",
+  "value-desc": "Primary Value High → Low"
+};
 
 export function formatCompactNumber(val: number): string {
   if (!Number.isFinite(val)) return "0";
@@ -14,7 +22,10 @@ export function formatCompactNumber(val: number): string {
 export function computeTrendSummary(
   points: readonly DataPoint[],
   missingCount: number,
-  yUnit: string
+  yUnit: string,
+  sortMode: SortMode = "source",
+  thresholdValue: number | null = null,
+  thresholdLabel = ""
 ): TrendSummary {
   if (points.length === 0) {
     return {
@@ -38,8 +49,11 @@ export function computeTrendSummary(
   const mid = Math.floor(sorted.length / 2);
   const median = sorted.length % 2 === 0 ? (sorted[mid - 1]! + sorted[mid]!) / 2 : sorted[mid]!;
 
-  const first = points[0]!.value;
-  const last = points[points.length - 1]!.value;
+  const sourceOrdered = [...points].sort(
+    (a, b) => (a.sourceIndex ?? a.index) - (b.sourceIndex ?? b.index)
+  );
+  const first = sourceOrdered[0]!.value;
+  const last = sourceOrdered[sourceOrdered.length - 1]!.value;
   const span = Math.max(Math.abs(max - min), 1e-9);
   const delta = last - first;
   let direction: TrendSummary["direction"] = "steady";
@@ -49,12 +63,23 @@ export function computeTrendSummary(
   const minPt = points.reduce((best, cur) => (cur.value < best.value ? cur : best), points[0]!);
   const maxPt = points.reduce((best, cur) => (cur.value > best.value ? cur : best), points[0]!);
   const unit = yUnit.trim() ? ` ${yUnit.trim()}` : "";
+  const dirPhrase =
+    sortMode === "source"
+      ? `${direction} overall`
+      : `${direction} overall in source order; displayed sorted by ${SORT_LABELS[sortMode]}`;
 
+  let thresholdNote = "";
+  if (typeof thresholdValue === "number" && Number.isFinite(thresholdValue)) {
+    const aboveCount = points.filter((p) => p.value >= thresholdValue).length;
+    const labelText = thresholdLabel.trim() || "target";
+    thresholdNote = ` ${aboveCount} of ${points.length} meet or exceed ${labelText} (${formatCompactNumber(thresholdValue)}${unit}).`;
+  }
+
+  const missingNote = missingCount > 0 ? ` (${missingCount} non-numeric rows skipped)` : "";
   const sentence =
-    `${points.length} data points (${direction} overall): low of ${formatCompactNumber(min)}${unit} at "${minPt.label}", ` +
+    `${points.length} data points (${dirPhrase}): low of ${formatCompactNumber(min)}${unit} at "${minPt.label}", ` +
     `high of ${formatCompactNumber(max)}${unit} at "${maxPt.label}", ` +
-    `mean ${formatCompactNumber(mean)}${unit}, median ${formatCompactNumber(median)}${unit}` +
-    (missingCount > 0 ? ` (${missingCount} non-numeric rows skipped).` : ".");
+    `mean ${formatCompactNumber(mean)}${unit}, median ${formatCompactNumber(median)}${unit}${missingNote}.${thresholdNote}`;
 
   return {
     count: points.length,

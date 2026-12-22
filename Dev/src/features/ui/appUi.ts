@@ -1,5 +1,5 @@
 // @module: chartsense.features.ui.appUi
-// @purpose: Interactive ChartSense v0.2.0 workbench wiring multi-series CSV parsing, themed SVG rendering, sorting, audio sweeps, and keyboard exploration.
+// @purpose: Interactive ChartSense v0.3.0 workbench wiring multi-series CSV parsing, nice ticks, sort-invariant summaries, threshold lines, WAV stems, and keyboard exploration.
 // @depends-on: chartsense.core.types, chartsense.core.csvParser, chartsense.core.seriesTransform, chartsense.core.samples, chartsense.core.storage, chartsense.features.chart.svgBuilder, chartsense.features.chart.trendSummary, chartsense.features.chart.wcagAudit, chartsense.features.export.bundleExport, chartsense.features.sonify.pitchMap, chartsense.features.sonify.audioEngine, chartsense.features.ui.announcer, chartsense.features.ui.exportActions, chartsense.features.ui.seriesControls, chartsense.features.ui.shellTemplate
 // @exports: mountChartSense
 
@@ -89,6 +89,9 @@ export function mountChartSense(root: HTMLElement, initialState: ChartState): vo
     el<HTMLTextAreaElement>("chart-alt").value = state.config.altSummary;
     el<HTMLInputElement>("chart-x-unit").value = state.config.xUnit;
     el<HTMLInputElement>("chart-y-unit").value = state.config.yUnit;
+    el<HTMLInputElement>("chart-threshold-value").value =
+      state.config.thresholdValue !== null ? String(state.config.thresholdValue) : "";
+    el<HTMLInputElement>("chart-threshold-label").value = state.config.thresholdLabel;
     el<HTMLTextAreaElement>("input-csv").value = state.rawCsv;
     el<HTMLSelectElement>("select-scale").value = state.sonify.scaleMode;
     el<HTMLInputElement>("sonify-min-hz").value = String(state.sonify.minHz);
@@ -111,7 +114,10 @@ export function mountChartSense(root: HTMLElement, initialState: ChartState): vo
     const summary = computeTrendSummary(
       summaryPts,
       currentDataset.missingCount,
-      state.config.yUnit
+      state.config.yUnit,
+      state.config.sortMode,
+      state.config.thresholdValue,
+      state.config.thresholdLabel
     );
     const truncNote = currentTable.truncated
       ? ` (Showing first 5,000 of ${currentTable.totalParsedRows} rows.)`
@@ -229,6 +235,7 @@ export function mountChartSense(root: HTMLElement, initialState: ChartState): vo
     announcer,
     getState: () => state,
     getDataset: () => currentDataset,
+    getActiveSeriesIndex: () => activeSeriesIndex,
     onLoadCsv: (csvText, fileName) => {
       state.rawCsv = csvText;
       state.config.extraYCols = [];
@@ -315,6 +322,16 @@ export function mountChartSense(root: HTMLElement, initialState: ChartState): vo
   bindInput("chart-alt", (v) => (state.config.altSummary = v));
   bindInput("chart-x-unit", (v) => (state.config.xUnit = v));
   bindInput("chart-y-unit", (v) => (state.config.yUnit = v));
+  bindInput("chart-threshold-value", (v) => {
+    const trimmed = v.trim();
+    if (!trimmed) {
+      state.config.thresholdValue = null;
+      return;
+    }
+    const parsed = Number(trimmed);
+    state.config.thresholdValue = Number.isFinite(parsed) ? parsed : null;
+  });
+  bindInput("chart-threshold-label", (v) => (state.config.thresholdLabel = v));
   bindInput("sonify-min-hz", (v) => (state.sonify.minHz = Number(v) || 220));
   bindInput("sonify-max-hz", (v) => (state.sonify.maxHz = Number(v) || 880));
   bindInput("sonify-step-ms", (v) => (state.sonify.stepMs = Number(v) || 260));

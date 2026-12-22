@@ -4,6 +4,19 @@ All notable changes to ChartSense are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+### Added
+- Threshold / target reference line annotations across SVG charts (with contrast-verified pill labels, automatic axis-bound expansion, and threshold attainment counts in summaries), `town-solar` sample defaults, JSON save/load persistence, and Python CLI (`--threshold`, `--threshold-label`).
+- Offline 16-bit mono PCM WAV sonification stem export (`22,050 Hz` triangle wave with 15ms click-free attack/release envelope) via **Export Audio (.wav)** in the browser (`wavExport.ts`) and `--out-wav` in the Python CLI (`chartsense_audio.py`).
+- Tactile high-legibility `@media print` stylesheet (`@page { margin: 1in; }`, `Atkinson Hyperlegible` fallback, pure black-on-white `1.5pt` borders, `break-inside: avoid`) across both the app UI and exported HTML bundles.
+- Automated sort-invariant accessibility summary property tests and native-HTML-only (`0` custom comboboxes) E2E checks.
+
+### Fixed
+- Fixed P1 accuracy bug where display sorting (e.g., `Primary Value High → Low`) caused trend summaries to read rising source-order series as `"falling overall"`. Summaries now preserve `sourceIndex` for direction calculation and explicitly state the active display sort order.
+- Replaced unrounded linear `/4` Y-axis ticks (such as `0, 395, 790, 1,185, 1,580`) with clean round nice-interval ticks (`0, 500, 1,000, 1,500, 2,000`) via `axisScale.ts` and `compute_nice_axis`.
+- Reworked desktop form grids into symmetric 4-column rows giving the **Sample civic dataset** native `<select>` a full 2-column span without truncation and removing the orphaned 2-column unit row.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

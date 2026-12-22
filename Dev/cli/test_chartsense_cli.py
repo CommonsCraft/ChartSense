@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 # @module: chartsense.cli.test_chartsense_cli
-# @purpose: Stdlib unittest suite for the cross-platform ChartSense v0.2.0 Python CLI.
-# @depends-on: unittest, json, tempfile, pathlib, chartsense_cli
+# @purpose: Stdlib unittest suite for the cross-platform ChartSense v0.3.0 Python CLI.
+# @depends-on: unittest, json, struct, tempfile, wave, pathlib, chartsense_cli
 # @exports: none
 
 from __future__ import annotations
 
 import json
+import struct
 import sys
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -183,6 +185,63 @@ class ChartSenseCliTests(unittest.TestCase):
             self.assertIn("stroke-dasharray", html_out)
             self.assertIn("Print Monochrome", html_out)
             self.assertIn('<th scope="col">Target</th>', html_out)
+
+    def test_sort_invariant_summary_threshold_nice_ticks_and_wav_export(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            csv_path = tmp / "branch.csv"
+            html_path = tmp / "branch.html"
+            wav_path = tmp / "branch.wav"
+            csv_path.write_text(
+                "Month,Print,Audio\nJan,980,410\nFeb,1040,460\nMar,1190,520\nApr,1280,585\nMay,1395,640\nJun,1580,730\n",
+                encoding="utf-8",
+            )
+            code = main(
+                [
+                    str(csv_path),
+                    "--type",
+                    "bar",
+                    "--y-cols",
+                    "1,2",
+                    "--sort",
+                    "value-desc",
+                    "--threshold",
+                    "1200",
+                    "--threshold-label",
+                    "Branch Goal",
+                    "--title",
+                    "Branch Circulation",
+                    "--alt",
+                    "Grouped circulation rising from January through June.",
+                    "--x-unit",
+                    "Month",
+                    "--y-unit",
+                    "Items",
+                    "--out-html",
+                    str(html_path),
+                    "--out-wav",
+                    str(wav_path),
+                    "--strict",
+                ]
+            )
+            self.assertEqual(code, 0)
+            html_out = html_path.read_text(encoding="utf-8")
+            self.assertIn("rising overall in source order", html_out)
+            self.assertIn("3 of 6 meet or exceed Branch Goal (1200 Items).", html_out)
+            self.assertIn('class="cs-threshold"', html_out)
+            self.assertIn(">2,000</text>", html_out)
+            self.assertNotIn(">1,580</text>", html_out)
+            self.assertIn("@page{margin:1in}", html_out)
+            self.assertIn("Atkinson Hyperlegible", html_out)
+
+            self.assertTrue(wav_path.is_file())
+            with wave.open(str(wav_path), "rb") as wf:
+                self.assertEqual(wf.getnchannels(), 1)
+                self.assertEqual(wf.getsampwidth(), 2)
+                self.assertEqual(wf.getframerate(), 22050)
+                frames = wf.readframes(wf.getnframes())
+                samples = struct.unpack(f"<{len(frames) // 2}h", frames)
+                self.assertGreater(max(abs(s) for s in samples), 1000)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { ChartConfig, DataPoint, MultiSeriesDataset } from "../src/core/types";
+import { computeNiceAxis } from "../src/features/chart/axisScale";
 import {
   buildChartSvg,
   buildMultiSeriesChartSvg,
@@ -53,7 +54,9 @@ const BASE_CONFIG: ChartConfig = {
   yUnit: "kWh",
   paletteIndex: 0,
   theme: "light",
-  sortMode: "source"
+  sortMode: "source",
+  thresholdValue: null,
+  thresholdLabel: ""
 };
 
 describe("Multi-series SVG chart builder and WCAG HTML bundle export", () => {
@@ -141,5 +144,31 @@ describe("Multi-series SVG chart builder and WCAG HTML bundle export", () => {
       expect(items).toHaveLength(7);
       expect(items.every((item) => item.passed)).toBe(true);
     }
+  });
+
+  it("computes nice round Y-axis ticks and includes threshold reference values", () => {
+    expect(computeNiceAxis(0, 1580, true).ticks).toEqual([0, 500, 1000, 1500, 2000]);
+    expect(computeNiceAxis(0, 2480, true).ticks).toEqual([0, 500, 1000, 1500, 2000, 2500]);
+    expect(computeNiceAxis(89, 128, false).ticks).toEqual([80, 90, 100, 110, 120, 130]);
+    const expanded = computeNiceAxis(10, 100, true, 160);
+    expect(expanded.maxY).toBeGreaterThanOrEqual(160);
+  });
+
+  it("renders escaped threshold reference lines and tactile 1in print CSS", () => {
+    const cfg: ChartConfig = {
+      ...BASE_CONFIG,
+      thresholdValue: 200,
+      thresholdLabel: '<Goal "2026">'
+    };
+    const svg = buildMultiSeriesChartSvg(MULTI_DATASET, cfg, -1, 0);
+    expect(svg).toContain('class="cs-threshold"');
+    expect(svg).toContain("&lt;Goal &quot;2026&quot;&gt;: 200 kWh");
+    expect(svg).not.toContain('<Goal "2026">');
+
+    const summary = computeTrendSummary(SAMPLE_POINTS, 0, "kWh", "source", 200, "Goal");
+    const bundle = buildMultiSeriesHtmlBundle(MULTI_DATASET, cfg, summary);
+    expect(bundle).toContain("@page { margin: 1in; }");
+    expect(bundle).toContain("Atkinson Hyperlegible");
+    expect(bundle.replaceAll("http://www.w3.org/2000/svg", "")).not.toMatch(/https?:\/\//);
   });
 });

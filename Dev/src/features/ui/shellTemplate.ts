@@ -1,5 +1,5 @@
 // @module: chartsense.features.ui.shellTemplate
-// @purpose: Static accessible workbench HTML shell template for ChartSense v0.2.0.
+// @purpose: Static accessible workbench HTML shell template for ChartSense v0.3.0.
 // @depends-on: none
 // @exports: buildWorkbenchShellHtml
 
@@ -10,7 +10,7 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
         <div>
           <p class="eyebrow">CommonsCraft Software · MIT · Zero Telemetry</p>
           <h1>ChartSense</h1>
-          <p class="subtitle">Local-first accessible SVG chart builder, multi-series comparisons, high-contrast themes, paired HTML data tables, and Web Audio sonification.</p>
+          <p class="subtitle">Local-first accessible SVG chart builder with multi-series comparisons, threshold reference lines, tactile print exports, paired HTML data tables, and offline WAV sonification.</p>
         </div>
         <div class="header-actions">
           <button type="button" id="btn-export-html" class="btn btn-primary">Export WCAG HTML</button>
@@ -27,13 +27,14 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
     <main id="editor-main" class="wrap layout">
       <section class="panel" aria-label="Data source and chart settings">
         <div class="controls-grid">
-          <label class="field-label">
+          <label class="field-label field-span-2">
             <span>Sample civic dataset</span>
             <div class="inline-row">
               <select id="select-sample">${sampleOptionsHtml}</select>
               <button type="button" id="btn-load-sample" class="btn">Load</button>
             </div>
           </label>
+
           <label class="field-label">
             <span>Chart type</span>
             <select id="select-chart-type">
@@ -42,31 +43,7 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
               <option value="scatter">Scatter (marker shape)</option>
             </select>
           </label>
-          <label class="field-label">
-            <span>X / Category column</span>
-            <select id="select-x-col"></select>
-          </label>
-          <label class="field-label">
-            <span>Primary Y column</span>
-            <select id="select-y-col"></select>
-          </label>
-        </div>
 
-        <div class="meta-grid">
-          <label class="field-label">
-            <span>Chart title</span>
-            <input id="chart-title" type="text" />
-          </label>
-          <label class="field-label">
-            <span>Start palette swatch</span>
-            <select id="select-palette">
-              <option value="0">Slot 1 (Blue / Sky / Diag)</option>
-              <option value="1">Slot 2 (Vermilion / Amber / Dots)</option>
-              <option value="2">Slot 3 (Green / Mint / Grid)</option>
-              <option value="3">Slot 4 (Purple / Orchid / H-Stripe)</option>
-              <option value="4">Slot 5 (Amber / Coral / V-Stripe)</option>
-            </select>
-          </label>
           <label class="field-label">
             <span>Export &amp; preview theme</span>
             <select id="select-theme">
@@ -75,6 +52,17 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
               <option value="print-mono">Print Monochrome (B&amp;W)</option>
             </select>
           </label>
+
+          <label class="field-label">
+            <span>X / Category column</span>
+            <select id="select-x-col"></select>
+          </label>
+
+          <label class="field-label">
+            <span>Primary Y column</span>
+            <select id="select-y-col"></select>
+          </label>
+
           <label class="field-label">
             <span>Row sort order</span>
             <select id="select-sort">
@@ -85,6 +73,24 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
               <option value="value-desc">Primary Value (High &rarr; Low)</option>
             </select>
           </label>
+
+          <label class="field-label">
+            <span>Start palette swatch</span>
+            <select id="select-palette">
+              <option value="0">Slot 1 (Blue / Sky / Diag)</option>
+              <option value="1">Slot 2 (Vermilion / Amber / Dots)</option>
+              <option value="2">Slot 3 (Green / Mint / Grid)</option>
+              <option value="3">Slot 4 (Purple / Orchid / H-Stripe)</option>
+              <option value="4">Slot 5 (Amber / Coral / V-Stripe)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="meta-grid">
+          <label class="field-label field-span-2">
+            <span>Chart title</span>
+            <input id="chart-title" type="text" />
+          </label>
           <label class="field-label">
             <span>X-axis unit</span>
             <input id="chart-x-unit" type="text" />
@@ -92,6 +98,14 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
           <label class="field-label">
             <span>Y-axis unit</span>
             <input id="chart-y-unit" type="text" />
+          </label>
+          <label class="field-label field-span-2">
+            <span>Threshold / target value (optional)</span>
+            <input id="chart-threshold-value" type="number" step="any" placeholder="e.g. 4000" />
+          </label>
+          <label class="field-label field-span-2">
+            <span>Threshold label (optional)</span>
+            <input id="chart-threshold-label" type="text" placeholder="e.g. Civic Solar Goal" />
           </label>
         </div>
 
@@ -121,6 +135,7 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
       <section class="panel" aria-label="Interactive chart preview and audio sonification">
         <div class="audio-bar">
           <button type="button" id="btn-play-audio" class="btn btn-primary">Play Audio Sweep (P)</button>
+          <button type="button" id="btn-export-wav" class="btn">Export Audio (.wav)</button>
           <label class="inline-field series-select-field">
             <span>Active series</span>
             <select id="select-active-series"></select>

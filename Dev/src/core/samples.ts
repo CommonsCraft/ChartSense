@@ -14,6 +14,8 @@ export interface SampleDataset {
   xUnit: string;
   yUnit: string;
   extraYCols?: readonly number[];
+  thresholdValue?: number;
+  thresholdLabel?: string;
   csv: string;
 }
 
@@ -69,6 +71,8 @@ export const SAMPLE_DATASETS: readonly SampleDataset[] = [
     xUnit: "Month",
     yUnit: "kWh",
     extraYCols: [2],
+    thresholdValue: 4000,
+    thresholdLabel: "Civic Solar Goal",
     csv: [
       "Month,Generated kWh,Target kWh",
       "Jan,1850,1800",

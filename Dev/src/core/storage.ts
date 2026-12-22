@@ -42,7 +42,9 @@ export function createDefaultState(sampleId = "library-checkouts"): ChartState {
       yUnit: sample.yUnit,
       paletteIndex: 0,
       theme: "light",
-      sortMode: "source"
+      sortMode: "source",
+      thresholdValue: sample.thresholdValue ?? null,
+      thresholdLabel: sample.thresholdLabel ?? ""
     },
     sonify: {
       scaleMode: "linear",
@@ -69,6 +71,7 @@ export function loadStoredState(): ChartState {
     }
     const rawTheme = parsed.config.theme as ChartThemeId | undefined;
     const rawSort = parsed.config.sortMode as SortMode | undefined;
+    const rawThreshold = parsed.config.thresholdValue;
     return {
       sampleId: typeof parsed.sampleId === "string" ? parsed.sampleId : fallback.sampleId,
       rawCsv: parsed.rawCsv,
@@ -92,7 +95,11 @@ export function loadStoredState(): ChartState {
           ? Math.max(0, parsed.config.paletteIndex)
           : 0,
         theme: rawTheme && VALID_THEMES.has(rawTheme) ? rawTheme : "light",
-        sortMode: rawSort && VALID_SORTS.has(rawSort) ? rawSort : "source"
+        sortMode: rawSort && VALID_SORTS.has(rawSort) ? rawSort : "source",
+        thresholdValue:
+          typeof rawThreshold === "number" && Number.isFinite(rawThreshold) ? rawThreshold : null,
+        thresholdLabel:
+          typeof parsed.config.thresholdLabel === "string" ? parsed.config.thresholdLabel : ""
       },
       sonify: {
         scaleMode: parsed.sonify.scaleMode === "log" ? "log" : "linear",

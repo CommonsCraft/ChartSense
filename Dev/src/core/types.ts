@@ -22,6 +22,7 @@ export interface ParsedTable {
 
 export interface DataPoint {
   index: number;
+  sourceIndex?: number;
   label: string;
   xNumeric: number | null;
   value: number;
@@ -53,6 +54,8 @@ export interface ChartConfig {
   paletteIndex: number;
   theme: ChartThemeId;
   sortMode: SortMode;
+  thresholdValue: number | null;
+  thresholdLabel: string;
 }
 
 export interface SonifyConfig {

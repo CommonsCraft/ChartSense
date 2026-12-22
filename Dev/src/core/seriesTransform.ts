@@ -45,6 +45,7 @@ export function reorderSeriesList(cols: readonly number[], index: number, delta:
 }
 
 interface AlignedRow {
+  sourceIndex: number;
   label: string;
   xNumeric: number | null;
   primaryValue: number;
@@ -76,6 +77,7 @@ export function extractMultiSeries(table: ParsedTable, config: ChartConfig): Mul
     const rawLabel = row[config.xCol]?.trim() ?? "";
     const label = rawLabel || `Row ${aligned.length + 1}`;
     aligned.push({
+      sourceIndex: aligned.length,
       label,
       xNumeric: parseNumericValue(rawLabel),
       primaryValue: primaryVal,
@@ -103,6 +105,7 @@ export function extractMultiSeries(table: ParsedTable, config: ChartConfig): Mul
       if (val === null || val === undefined) continue;
       points.push({
         index: rIdx,
+        sourceIndex: row.sourceIndex,
         label: row.label,
         xNumeric: row.xNumeric,
         value: val,

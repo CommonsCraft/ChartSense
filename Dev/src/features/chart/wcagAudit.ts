@@ -26,6 +26,8 @@ export function evaluateWcagPreflight(
       : [getThemeSwatch(theme, config.paletteIndex)];
   const minGfxContrast = Math.min(...activeSwatches.map((sw) => contrastRatio(sw.hex, theme.bg)));
   const inkContrast = contrastRatio(theme.ink, theme.bg);
+  const thresholdOk =
+    config.thresholdValue === null || contrastRatio(theme.threshold, theme.bg) >= 4.5;
   const titleOk = config.title.trim().length >= 3;
   const altOk = config.altSummary.trim().length >= 16;
   const unitsOk = config.xUnit.trim().length > 0 && config.yUnit.trim().length > 0;
@@ -34,8 +36,9 @@ export function evaluateWcagPreflight(
     .map((sw, idx) => {
       if (config.chartType === "bar") return sw.patternId;
       if (config.chartType === "line") {
-        const dash = theme.strokeDashes[idx % theme.strokeDashes.length] || "solid";
-        return `${sw.marker}/${dash}`;
+        const dash = theme.strokeDashes[idx % theme.strokeDashes.length];
+        const dashLabel = dash ? `dashed (${dash.replaceAll(" ", "-")})` : "solid";
+        return `${sw.marker}/${dashLabel}`;
       }
       return sw.marker;
     })
@@ -80,7 +83,7 @@ export function evaluateWcagPreflight(
       id: "wcag-contrast",
       criterion: "1.4.3 / 1.4.11",
       label: "Text & Graphical Contrast",
-      passed: minGfxContrast >= 3.0 && inkContrast >= 4.5,
+      passed: minGfxContrast >= 3.0 && inkContrast >= 4.5 && thresholdOk,
       detail: `Min series ${minGfxContrast.toFixed(2)}:1 (>=3:1) · Text ${inkContrast.toFixed(2)}:1 (>=4.5:1) on ${theme.name}.`
     },
     {
@@ -90,7 +93,7 @@ export function evaluateWcagPreflight(
       passed: points.length > 0,
       detail:
         points.length > 0
-          ? `${points.length} rows × ${activeSwatches.length} series ready for <table scope> export.`
+          ? `${points.length} rows × ${activeSwatches.length} series ready for semantic <table> with scoped headers.`
           : "Load at least one valid numeric data row."
     },
     {
