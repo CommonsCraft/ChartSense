@@ -88,11 +88,14 @@ def load_multi_series(
     primary_col = active_cols[0]
 
     aligned: list[tuple[int, str, float, list[float | None]]] = []
+    missing_count = 0
     for raw_row in rows[1 : MAX_ROWS + 1]:
         if primary_col >= len(raw_row):
+            missing_count += 1
             continue
         p_val = parse_numeric(raw_row[primary_col])
         if p_val is None:
+            missing_count += 1
             continue
         label = (
             raw_row[x_col].strip()
@@ -133,6 +136,7 @@ def load_multi_series(
             CliSeries(col_index=col_idx, name=headers[col_idx], points=pts)
         )
     meta["_effectiveSort"] = eff_sort
+    meta["_missingCount"] = missing_count
     return headers, categories, series_list, meta
 
 

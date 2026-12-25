@@ -1,5 +1,5 @@
 // @module: chartsense.features.ui.appUi
-// @purpose: Interactive ChartSense v0.3.0 workbench wiring multi-series CSV parsing, nice ticks, sort-invariant summaries, threshold lines, WAV stems, and keyboard exploration.
+// @purpose: Interactive ChartSense v1.0.0 workbench wiring multi-series CSV parsing, nice ticks, sort-invariant summaries, threshold lines, WAV stems, and keyboard exploration.
 // @depends-on: chartsense.core.types, chartsense.core.csvParser, chartsense.core.seriesTransform, chartsense.core.samples, chartsense.core.storage, chartsense.features.chart.svgBuilder, chartsense.features.chart.trendSummary, chartsense.features.chart.wcagAudit, chartsense.features.export.bundleExport, chartsense.features.sonify.pitchMap, chartsense.features.sonify.audioEngine, chartsense.features.ui.announcer, chartsense.features.ui.exportActions, chartsense.features.ui.seriesControls, chartsense.features.ui.shellTemplate
 // @exports: mountChartSense
 
@@ -140,16 +140,21 @@ export function mountChartSense(root: HTMLElement, initialState: ChartState): vo
       summaryPts,
       state.config,
       state.sonify,
-      currentDataset.series
+      currentDataset.series,
+      currentDataset.missingCount
     );
     el("wcag-panel").innerHTML = renderWcagPanelHtml(checks);
     saveStoredState(state);
 
-    if (announceMode === "debounced") {
+    if (announceMode === "debounced" || announceMode === "immediate") {
       const passed = checks.filter((c) => c.passed).length;
-      announcer.announceDebounced(
-        `Chart updated: ${currentDataset.categories.length} rows across ${currentDataset.series.length} series (${summary.direction}). WCAG ${passed}/${checks.length}.`
-      );
+      const dirLabel =
+        state.config.sortMode === "source"
+          ? summary.direction
+          : `${summary.direction} in source order; sorted view`;
+      const msg = `Chart updated: ${currentDataset.categories.length} rows across ${currentDataset.series.length} series (${dirLabel}). WCAG ${passed}/${checks.length}.`;
+      if (announceMode === "immediate") announcer.announceImmediate(msg);
+      else announcer.announceDebounced(msg);
     }
   };
 
@@ -288,7 +293,7 @@ export function mountChartSense(root: HTMLElement, initialState: ChartState): vo
     el(id).addEventListener("change", () => {
       onChange(el<HTMLSelectElement>(id).value);
       if (resetIndex) activePointIndex = -1;
-      renderOutputs("debounced");
+      renderOutputs(resetIndex ? "immediate" : "debounced");
     });
   };
 

@@ -4,24 +4,24 @@
   "name": "ChartSense",
   "projectGroup": "CommonsCraft",
   "projectLead": "Miles",
-  "projectRole": "Flagship Public Utility",
+  "projectRole": "Maintained v1.x Public Utility",
   "projectCluster": "public-utilities",
   "relativePath": "CommonsCraft/ChartSense",
   "containerTier": "Tier A (4-Folder)",
   "ecosystemTier": "Tier3_Standalone",
   "appArchetype": "STD",
-  "version": "0.3.0",
-  "activeMilestone": "0.3.0",
+  "version": "1.0.0",
+  "activeMilestone": "1.0.0",
   "goalMajorVersion": "1.0.0",
   "isPublicRepo": true,
   "requireHumanReviewBeforePush": false,
   "stateChangedDate": "2026-12-16",
-  "lastVersionDate": "2026-12-22",
+  "lastVersionDate": "2026-12-25",
   "productionSubpath": null,
   "supersededBy": null,
   "tasklistDetailLevel": 3,
   "openTaskCount": 0,
-  "completedTaskCount": 13,
+  "completedTaskCount": 17,
   "openReportCount": 0,
   "gates": {
     "isGate0ScopePassed": true,
@@ -29,6 +29,6 @@
     "isGate2BuildPassed": true,
     "isStage2E2EPassed": true
   },
-  "notes": "v0.3.0: sort-invariant trend summaries (sourceIndex), nice round Y-axis ticks, balanced 4-col form grid, threshold/target reference lines, tactile 1in print CSS, offline PCM WAV sonification export, native-HTML-only controls, and Python CLI parity.",
-  "updatedAtUtc": "2026-12-22T13:15:00.000Z"
+  "notes": "Graduated v1.0.0: 8 civic templates, batch CLI directory mode (--batch-dir/--out-dir/--with-wav/--auto-alt), 8-point WCAG 2.2 AA preflight (wcag-labels), skip-to-table + forced-colors + reduced-motion hardening, clamped threshold pill placement, and verified Windows/Linux parity.",
+  "updatedAtUtc": "2026-12-25T13:15:00.000Z"
 }

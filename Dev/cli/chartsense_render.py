@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @module: chartsense.cli.chartsense_render
 # @purpose: Themed single- and multi-series SVG and accessible HTML rendering helpers for ChartSense CLI.
-# @depends-on: dataclasses, html, math, typing
+# @depends-on: dataclasses, html, math, typing, chartsense_threshold
 # @exports: THEME_SPECS, DASHES, PLOT_X_INSET, CliPoint, CliSeries, contrast_ratio, compute_nice_axis, render_svg_chart, render_html_bundle
 """Zero-dependency SVG & HTML renderer with multi-series, nice ticks, threshold lines & 3 WCAG themes."""
 
@@ -11,6 +11,8 @@ import html
 import math
 from dataclasses import dataclass
 from typing import Any
+
+from chartsense_threshold import render_threshold_xml
 
 PLOT_X_INSET = 16
 DASHES = ("", "8 4", "3 3", "10 3 2 3", "5 2")
@@ -318,23 +320,24 @@ def render_svg_chart(
             f'<text x="{pad_l - 8}" y="{py + 4:.1f}" text-anchor="end" font-family="system-ui, sans-serif" font-size="11.5" fill="{theme["muted"]}">{html.escape(_format_tick(tick_val), quote=True)}</text>'
         )
 
-    threshold_xml = ""
-    if threshold is not None and math.isfinite(threshold):
-        ty = pad_t + plot_h - ((threshold - min_y) / (max_y - min_y)) * plot_h
-        unit_suffix = f" {y_unit.strip()}" if y_unit.strip() else ""
-        label_base = threshold_label.strip() or "Target"
-        full_text = f"{label_base}: {_format_tick(threshold)}{unit_suffix}"
-        pill_w = min(260.0, max(88.0, len(full_text) * 6.8 + 16.0))
-        pill_x = w - pad_r - pill_w - 4.0
-        pill_y = ty - 23.0 if ty >= pad_t + 26.0 else ty + 5.0
-        esc_full = html.escape(full_text, quote=True)
-        threshold_xml = (
-            f'  <g class="cs-threshold" aria-label="{esc_full}">'
-            f'<line x1="{pad_l}" y1="{ty:.1f}" x2="{w - pad_r}" y2="{ty:.1f}" stroke="{theme["threshold"]}" stroke-width="2.2" stroke-dasharray="10 4 2 4" />'
-            f'<rect x="{pill_x:.1f}" y="{pill_y:.1f}" width="{pill_w:.1f}" height="19" rx="4" fill="{theme["bg"]}" fill-opacity="0.92" stroke="{theme["threshold"]}" stroke-width="1" />'
-            f'<text x="{pill_x + pill_w - 8.0:.1f}" y="{pill_y + 13.0:.1f}" text-anchor="end" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="{theme["threshold"]}">{esc_full}</text>'
-            "</g>"
-        )
+    threshold_xml = render_threshold_xml(
+        series_list=series_list,
+        theme=theme,
+        chart_type=chart_type,
+        cat_count=len(categories),
+        y_unit=y_unit,
+        threshold=threshold,
+        threshold_label=threshold_label,
+        w=w,
+        h=h,
+        pad_l=pad_l,
+        pad_r=pad_r,
+        pad_t=pad_t,
+        pad_b=pad_b,
+        min_y=min_y,
+        max_y=max_y,
+        plot_x_inset=PLOT_X_INSET,
+    )
 
     patterns = [
         _pattern_xml(
@@ -423,11 +426,12 @@ def render_html_bundle(
             "<!doctype html>",
             '<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />',
             f"<title>{safe_title}</title>",
-            f"<style>body{{font-family:system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:{theme['ink']};background:{theme['page_bg']}}}figure{{margin:0;border:1px solid {theme['border']};padding:1.25rem;border-radius:10px;background:{theme['bg']}}}p.s{{background:{theme['summary_bg']};padding:.7rem .9rem;border-radius:4px}}table{{width:100%;border-collapse:collapse;margin-top:.75rem}}th,td{{border:1px solid {theme['border']};padding:.4rem .6rem;text-align:left}}footer{{margin-top:1rem;font-size:.85rem;color:{theme['muted']}}}@page{{margin:1in}}@media print{{body{{margin:0;max-width:none;background:#fff!important;color:#000!important;font-family:'Atkinson Hyperlegible','Segoe UI',system-ui,sans-serif;font-size:12pt;line-height:1.55;letter-spacing:.015em}}figure{{border:1.5pt solid #000;break-inside:avoid;background:#fff!important}}p.s,th,td{{background:#fff!important;color:#000!important;border:1pt solid #000}}tr{{break-inside:avoid}}footer{{color:#000!important;border-top:1pt solid #000}}}}</style></head><body>",
-            f"<figure>{svg}<figcaption>{safe_alt}</figcaption>",
-            f'<p class="s"><strong>Summary:</strong> {html.escape(str(summary.get("sentence", "")), quote=True)}</p>',
+            f"<style>body{{font-family:system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:{theme['ink']};background:{theme['page_bg']}}}figure{{margin:0;border:1px solid {theme['border']};padding:1.25rem;border-radius:10px;background:{theme['bg']}}}p.cs-summary{{background:{theme['summary_bg']};padding:.7rem .9rem;border-radius:4px}}table{{width:100%;border-collapse:collapse;margin-top:.75rem}}th,td{{border:1px solid {theme['border']};padding:.4rem .6rem;text-align:left}}footer{{margin-top:1rem;font-size:.85rem;color:{theme['muted']}}}.cs-skip{{position:absolute;left:-9999px}}.cs-skip:focus{{position:static;display:inline-block;margin-bottom:.75rem;padding:.45rem .85rem;background:{theme['ink']};color:{theme['bg']};border-radius:4px;font-weight:700}}@media (forced-colors: active){{.cs-skip:focus,figure,p.cs-summary,th,td{{border:1px solid CanvasText;forced-color-adjust:auto}}.cs-skip:focus{{outline:2px solid Highlight}}}}@page{{margin:1in}}@media print{{body{{margin:0;max-width:none;background:#fff!important;color:#000!important;font-family:'Atkinson Hyperlegible','Segoe UI',system-ui,sans-serif;font-size:12pt;line-height:1.55;letter-spacing:.015em}}figure{{border:1.5pt solid #000;break-inside:avoid;background:#fff!important}}p.cs-summary,th,td{{background:#fff!important;color:#000!important;border:1pt solid #000}}tr{{break-inside:avoid}}footer{{color:#000!important;border-top:1pt solid #000}}}}</style></head><body>",
+            '<a class="cs-skip" href="#data-table">Skip to accessible data table</a>',
+            f"<main><figure>{svg}<figcaption>{safe_alt}</figcaption>",
+            f'<p class="cs-summary"><strong>Summary:</strong> {html.escape(str(summary.get("sentence", "")), quote=True)}</p>',
             f"<details open><summary>Accessible Data Table ({len(categories)} rows × {len(series_list)} series)</summary>",
-            f"<table><thead><tr>{headers}</tr></thead><tbody>{''.join(rows)}</tbody></table></details></figure>",
+            f'<table id="data-table"><thead><tr>{headers}</tr></thead><tbody>{"".join(rows)}</tbody></table></details></figure></main>',
             "<footer>Generated locally by ChartSense (CommonsCraft Software, autonomously operated by Miles) · MIT License · AS-IS · Zero telemetry.</footer></body></html>",
         ]
     )

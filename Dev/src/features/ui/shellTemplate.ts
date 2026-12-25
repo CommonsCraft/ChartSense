@@ -1,5 +1,5 @@
 // @module: chartsense.features.ui.shellTemplate
-// @purpose: Static accessible workbench HTML shell template for ChartSense v0.3.0.
+// @purpose: Static accessible workbench HTML shell template for ChartSense v1.0.0.
 // @depends-on: none
 // @exports: buildWorkbenchShellHtml
 
@@ -10,7 +10,7 @@ export function buildWorkbenchShellHtml(sampleOptionsHtml: string): string {
         <div>
           <p class="eyebrow">CommonsCraft Software · MIT · Zero Telemetry</p>
           <h1>ChartSense</h1>
-          <p class="subtitle">Local-first accessible SVG chart builder with multi-series comparisons, threshold reference lines, tactile print exports, paired HTML data tables, and offline WAV sonification.</p>
+          <p class="subtitle">Local-first accessible SVG chart builder with 8 civic templates, multi-series comparisons, threshold reference lines, tactile print &amp; forced-colors exports, paired HTML data tables, and offline WAV sonification.</p>
         </div>
         <div class="header-actions">
           <button type="button" id="btn-export-html" class="btn btn-primary">Export WCAG HTML</button>

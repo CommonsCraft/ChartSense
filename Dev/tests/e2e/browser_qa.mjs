@@ -1,5 +1,5 @@
 // @module: chartsense.tests.e2e.browser_qa
-// @purpose: Live visible Chrome E2E verification against built ChartSense v0.3.0 PWA bundle on 127.0.0.1.
+// @purpose: Live visible Chrome E2E verification against built ChartSense v1.0.0 PWA bundle on 127.0.0.1.
 // @depends-on: playwright-core, node:http, node:fs, node:path
 // @exports: none
 
@@ -101,6 +101,11 @@ async function main() {
       throw new Error(`PWA assets missing: ${JSON.stringify(pwaStatus)}`);
     }
 
+    const sampleOptionCount = await page.locator("#select-sample option").count();
+    if (sampleOptionCount !== 8) {
+      throw new Error(`Expected 8 civic sample templates, got ${sampleOptionCount}`);
+    }
+
     await page.selectOption("#select-sample", "branch-circulation");
     await page.click("#btn-load-sample");
     const colCount = await page.locator("#data-table thead th").count();
@@ -199,10 +204,12 @@ async function main() {
       !htmlContent.includes("#0b1020") ||
       !htmlContent.includes("3 series") ||
       !htmlContent.includes("@page { margin: 1in; }") ||
-      !htmlContent.includes("Atkinson Hyperlegible")
+      !htmlContent.includes("Atkinson Hyperlegible") ||
+      !htmlContent.includes('class="cs-skip" href="#data-table"') ||
+      !htmlContent.includes("forced-colors: active")
     ) {
       throw new Error(
-        "Exported HTML missing AI disclosure, dark-hc theme, multi-series note, or print CSS."
+        "Exported HTML missing AI disclosure, dark-hc theme, multi-series note, skip link, forced-colors, or print CSS."
       );
     }
 
@@ -239,11 +246,21 @@ async function main() {
       throw new Error(`print-mono multi-line failed ${wcagMonoFail} WCAG checks.`);
     }
 
+    for (const sampleId of ["transit-ontime", "water-quality", "food-pantry", "curb-ramps"]) {
+      await page.selectOption("#select-sample", sampleId);
+      await page.click("#btn-load-sample");
+      await page.waitForTimeout(100);
+      const failCount = await page.locator("#wcag-panel .wcag-item.wcag-fail").count();
+      if (failCount !== 0) {
+        throw new Error(`Sample '${sampleId}' failed ${failCount} WCAG checks.`);
+      }
+    }
+
     await page.selectOption("#select-sample", "park-shade");
     await page.click("#btn-load-sample");
     const wcagCount = await page.locator("#wcag-panel .wcag-item").count();
-    if (wcagCount !== 7) {
-      throw new Error(`Expected 7 WCAG items, got ${wcagCount}`);
+    if (wcagCount !== 8) {
+      throw new Error(`Expected 8 WCAG items, got ${wcagCount}`);
     }
 
     const desktopOverflow = await page.evaluate(
@@ -270,7 +287,7 @@ async function main() {
     console.log(
       JSON.stringify({
         ok: true,
-        version: "0.3.0",
+        version: "1.0.0",
         wcagCount,
         pwaStatus,
         wavBytes: wavBuf.length,

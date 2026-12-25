@@ -1,6 +1,6 @@
 // @module: chartsense.features.chart.svgBuilder
 // @purpose: Generates themed, accessible single- and multi-series Bar, Line, and Scatter SVGs with pattern/marker/dash redundancy.
-// @depends-on: chartsense.core.types, chartsense.core.palette, chartsense.core.storage, chartsense.features.chart.axisScale, chartsense.features.chart.trendSummary, chartsense.features.chart.svgPrimitives
+// @depends-on: chartsense.core.types, chartsense.core.palette, chartsense.core.storage, chartsense.features.chart.axisScale, chartsense.features.chart.trendSummary, chartsense.features.chart.svgPrimitives, chartsense.features.chart.thresholdLayer
 // @exports: PLOT_X_INSET, buildMultiSeriesChartSvg, buildChartSvg
 
 import { getChartTheme, getThemeSwatch } from "../../core/palette";
@@ -8,6 +8,7 @@ import { escapeHtml } from "../../core/storage";
 import type { ChartConfig, DataPoint, MultiSeriesDataset } from "../../core/types";
 import { computeNiceAxis } from "./axisScale";
 import { buildThemePatternDefs, renderLegendRow, renderMarker } from "./svgPrimitives";
+import { buildThresholdLayerSvg } from "./thresholdLayer";
 import { formatCompactNumber } from "./trendSummary";
 
 const W = 760;
@@ -167,25 +168,16 @@ export function buildMultiSeriesChartSvg(
   const xUnitTxt = escapeHtml(config.xUnit.trim() || "Category");
   const yUnitTxt = escapeHtml(config.yUnit.trim() || "Value");
 
-  let thresholdLayer = "";
-  if (typeof config.thresholdValue === "number" && Number.isFinite(config.thresholdValue)) {
-    const ty = yToPx(config.thresholdValue);
-    const unitSuffix = config.yUnit.trim() ? ` ${config.yUnit.trim()}` : "";
-    const labelBase = config.thresholdLabel.trim() || "Target";
-    const fullText = `${labelBase}: ${formatCompactNumber(config.thresholdValue)}${unitSuffix}`;
-    const pillW = Math.min(260, Math.max(88, fullText.length * 6.8 + 16));
-    const pillX = W - PAD_R - pillW - 4;
-    const pillAbove = ty >= padT + 26;
-    const pillY = pillAbove ? ty - 23 : ty + 5;
-    const textY = pillY + 13;
-    thresholdLayer = [
-      `<g class="cs-threshold" aria-label="${escapeHtml(fullText)}">`,
-      `    <line x1="${PAD_L}" y1="${ty.toFixed(1)}" x2="${W - PAD_R}" y2="${ty.toFixed(1)}" stroke="${theme.threshold}" stroke-width="2.2" stroke-dasharray="10 4 2 4" />`,
-      `    <rect x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW.toFixed(1)}" height="19" rx="4" fill="${theme.bg}" fill-opacity="0.92" stroke="${theme.threshold}" stroke-width="1" />`,
-      `    <text x="${(pillX + pillW - 8).toFixed(1)}" y="${textY.toFixed(1)}" text-anchor="end" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="${theme.threshold}">${escapeHtml(fullText)}</text>`,
-      `  </g>`
-    ].join("\n");
-  }
+  const thresholdLayer = buildThresholdLayerSvg(dataset, config, theme, {
+    width: W,
+    height: H,
+    padL: PAD_L,
+    padR: PAD_R,
+    padT,
+    padB: PAD_B,
+    yToPx,
+    catCenterX
+  });
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="cs-title cs-desc" viewBox="0 0 ${W} ${H}">`,

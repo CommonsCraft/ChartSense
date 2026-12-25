@@ -13,3 +13,7 @@
 - [x] Add threshold/target reference line annotations with contrast-verified pill labels, axis-bound expansion, and attainment summary counts (`v0.3.0`).
 - [x] Add tactile high-legibility `@media print` 1-inch margin stylesheet (`Atkinson Hyperlegible` fallback) to workbench and exported HTML bundles (`v0.3.0`).
 - [x] Add offline 16-bit mono PCM `.wav` sonification stem export (`wavExport.ts` + `chartsense_audio.py` + `--out-wav`) and CLI parity tests (`v0.3.0`).
+- [x] Expand civic template library from 4 to 8 datasets (transit on-time, water lead sampling, food pantry, ADA curb ramps) (`v1.0.0`).
+- [x] Add 8th WCAG 2.2 AA preflight check (`wcag-labels`: unique labels + zero skipped rows) and harden exports with `<main>`, skip-to-table link, `forced-colors`, and `prefers-reduced-motion` (`v1.0.0`).
+- [x] Clamp SVG threshold pill X coordinate inside chart bounds across both TypeScript and Python renderers (`v1.0.0`).
+- [x] Add batch CLI directory processing (`chartsense_batch.py`: `--batch-dir`, `--out-dir`, `--with-wav`, `--auto-alt`, `index.html`, `batch_report.json`) and 7-check `--audit --strict` (`v1.0.0`).

@@ -4,6 +4,10 @@
 // @exports: none
 
 import { describe, expect, it } from "vitest";
+import { parseDelimitedText } from "../src/core/csvParser";
+import { SAMPLE_DATASETS } from "../src/core/samples";
+import { extractMultiSeries } from "../src/core/seriesTransform";
+import { createDefaultState } from "../src/core/storage";
 import type { ChartConfig, DataPoint, MultiSeriesDataset } from "../src/core/types";
 import { computeNiceAxis } from "../src/features/chart/axisScale";
 import {
@@ -16,6 +20,7 @@ import { evaluateWcagPreflight } from "../src/features/chart/wcagAudit";
 import {
   buildAccessibleHtmlBundle,
   buildMultiSeriesHtmlBundle,
+  buildProjectJson,
   renderMultiSeriesTableHtml
 } from "../src/features/export/bundleExport";
 
@@ -133,17 +138,62 @@ describe("Multi-series SVG chart builder and WCAG HTML bundle export", () => {
     expect(html.replaceAll("http://www.w3.org/2000/svg", "")).not.toMatch(/https?:\/\//);
   });
 
-  it("passes all 7 WCAG preflight checks across multi-series dark-hc and print-mono configs", () => {
+  it("passes all 8 WCAG preflight checks across multi-series dark-hc and print-mono configs", () => {
     for (const theme of ["light", "dark-hc", "print-mono"] as const) {
       const items = evaluateWcagPreflight(
         SAMPLE_POINTS,
         { ...BASE_CONFIG, theme },
         { scaleMode: "linear", minHz: 220, maxHz: 880, stepMs: 260 },
-        MULTI_DATASET.series
+        MULTI_DATASET.series,
+        0
       );
-      expect(items).toHaveLength(7);
+      expect(items).toHaveLength(8);
       expect(items.every((item) => item.passed)).toBe(true);
     }
+  });
+
+  it("verifies all 8 civic sample templates pass 8/8 WCAG checks across all 3 themes", () => {
+    expect(SAMPLE_DATASETS).toHaveLength(8);
+    for (const sample of SAMPLE_DATASETS) {
+      const base = createDefaultState(sample.id);
+      const table = parseDelimitedText(base.rawCsv);
+      const dataset = extractMultiSeries(table, base.config);
+      for (const theme of ["light", "dark-hc", "print-mono"] as const) {
+        const items = evaluateWcagPreflight(
+          dataset.series[0]?.points ?? [],
+          { ...base.config, theme },
+          base.sonify,
+          dataset.series,
+          dataset.missingCount
+        );
+        expect(items, `${sample.id} (${theme})`).toHaveLength(8);
+        expect(
+          items.every((item) => item.passed),
+          `${sample.id} (${theme}): ${items
+            .filter((i) => !i.passed)
+            .map((i) => i.id)
+            .join(", ")}`
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("flags duplicate category labels and skipped non-numeric rows in wcag-labels", () => {
+    const dupPoints: DataPoint[] = [
+      { index: 0, label: "North", xNumeric: null, value: 10, rawRow: [] },
+      { index: 1, label: " north ", xNumeric: null, value: 20, rawRow: [] }
+    ];
+    const dupChecks = evaluateWcagPreflight(
+      dupPoints,
+      BASE_CONFIG,
+      { scaleMode: "linear", minHz: 220, maxHz: 880, stepMs: 260 },
+      [],
+      1
+    );
+    const labelCheck = dupChecks.find((c) => c.id === "wcag-labels");
+    expect(labelCheck?.passed).toBe(false);
+    expect(labelCheck?.detail).toContain("duplicate category label");
+    expect(labelCheck?.detail).toContain("skipped non-numeric row");
   });
 
   it("computes nice round Y-axis ticks and includes threshold reference values", () => {
@@ -169,6 +219,16 @@ describe("Multi-series SVG chart builder and WCAG HTML bundle export", () => {
     const bundle = buildMultiSeriesHtmlBundle(MULTI_DATASET, cfg, summary);
     expect(bundle).toContain("@page { margin: 1in; }");
     expect(bundle).toContain("Atkinson Hyperlegible");
+    expect(bundle).toContain('<a class="cs-skip" href="#data-table">');
+    expect(bundle).toContain("<main>");
+    expect(bundle).toContain("@media (forced-colors: active)");
     expect(bundle.replaceAll("http://www.w3.org/2000/svg", "")).not.toMatch(/https?:\/\//);
+
+    const projectJson = JSON.parse(buildProjectJson(createDefaultState("water-quality"))) as {
+      app: string;
+      version: string;
+    };
+    expect(projectJson.app).toBe("ChartSense");
+    expect(projectJson.version).toBe("1.0.0");
   });
 });

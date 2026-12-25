@@ -1,5 +1,5 @@
 // @module: chartsense.tests.e2e.record_demo
-// @purpose: Records a short 1280x720 video walkthrough of ChartSense v0.3.0 nice ticks, sort-invariant summaries, threshold lines, and themes.
+// @purpose: Captures crisp settled 16:9 keyframes of ChartSense v1.0.0 in live Chrome for clean MP4 assembly.
 // @depends-on: playwright-core, node:http, node:fs, node:path
 // @exports: none
 
@@ -29,7 +29,9 @@ function findChromePath() {
   const candidates = [
     process.env["CHROME_PATH"],
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "/usr/bin/chromium",
+    "/usr/bin/google-chrome"
   ].filter(Boolean);
   for (const candidate of candidates) {
     if (candidate && fs.existsSync(candidate)) return candidate;
@@ -57,6 +59,23 @@ function startStaticServer(rootDir) {
   });
 }
 
+async function settleAndShot(page, outPath) {
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      })
+  );
+  await page.screenshot({ path: outPath });
+}
+
+async function scrollElementCenter(page, selector) {
+  await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (el) el.scrollIntoView({ block: "center", behavior: "instant" });
+  }, selector);
+}
+
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const { server, port } = await startStaticServer(DIST_DIR);
@@ -66,58 +85,79 @@ async function main() {
     args: ["--no-first-run", "--disable-gpu"]
   });
 
+  const shots = [];
   try {
     const context = await browser.newContext({
-      viewport: { width: 1280, height: 860 },
-      recordVideo: { dir: OUT_DIR, size: { width: 1280, height: 720 } }
+      viewport: { width: 1440, height: 810 },
+      deviceScaleFactor: 1
     });
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "networkidle" });
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(300);
 
-    const frameChartPanel = async () => {
-      await page.evaluate(() => {
-        const el = document.getElementById("trend-summary");
-        if (el) el.scrollIntoView({ block: "end", behavior: "instant" });
-        window.scrollBy({ top: 18, behavior: "instant" });
-      });
-    };
+    const s0 = path.join(OUT_DIR, "shot_01_landing.png");
+    await settleAndShot(page, s0);
+    shots.push(s0);
 
-    await page.selectOption("#select-sample", "branch-circulation");
+    await page.selectOption("#select-sample", "transit-ontime");
     await page.click("#btn-load-sample");
-    await frameChartPanel();
+    await page.waitForTimeout(200);
+    await scrollElementCenter(
+      page,
+      'section[aria-label="Interactive chart preview and audio sonification"]'
+    );
+    const s1 = path.join(OUT_DIR, "shot_02_transit_light.png");
+    await settleAndShot(page, s1);
+    shots.push(s1);
+
     await page.locator("#chart-stage").focus();
     await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(650);
     await page.keyboard.press("ArrowDown");
-    await page.waitForTimeout(650);
     await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(150);
+    await scrollElementCenter(
+      page,
+      'section[aria-label="Interactive chart preview and audio sonification"]'
+    );
+    const s2 = path.join(OUT_DIR, "shot_03_transit_focus.png");
+    await settleAndShot(page, s2);
+    shots.push(s2);
 
     await page.selectOption("#select-theme", "dark-hc");
     await page.selectOption("#select-sort", "value-desc");
-    await page.fill("#chart-threshold-value", "1200");
-    await page.fill("#chart-threshold-label", "Branch Goal");
-    await frameChartPanel();
-    await page.waitForTimeout(1400);
+    await page.waitForTimeout(200);
+    await scrollElementCenter(
+      page,
+      'section[aria-label="Interactive chart preview and audio sonification"]'
+    );
+    const s3 = path.join(OUT_DIR, "shot_04_transit_dark_sorted.png");
+    await settleAndShot(page, s3);
+    shots.push(s3);
 
-    await page.selectOption("#select-sample", "town-solar");
+    await page.selectOption("#select-sample", "water-quality");
     await page.click("#btn-load-sample");
     await page.selectOption("#select-theme", "print-mono");
-    await frameChartPanel();
-    await page.waitForTimeout(1400);
+    await page.waitForTimeout(450);
+    await scrollElementCenter(
+      page,
+      'section[aria-label="Interactive chart preview and audio sonification"]'
+    );
+    const s4 = path.join(OUT_DIR, "shot_05_water_mono.png");
+    await settleAndShot(page, s4);
+    shots.push(s4);
 
     await page.evaluate(() => {
       const el = document.getElementById("wcag-panel");
-      if (el) el.scrollIntoView({ block: "start", behavior: "instant" });
-      window.scrollBy({ top: -16, behavior: "instant" });
+      if (el) el.scrollIntoView({ block: "end", behavior: "instant" });
+      window.scrollBy({ top: 9999, behavior: "instant" });
     });
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(200);
+    const s5 = path.join(OUT_DIR, "shot_06_wcag_preflight.png");
+    await settleAndShot(page, s5);
+    shots.push(s5);
 
-    const video = page.video();
     await context.close();
-    const videoPath = video ? await video.path() : "";
-    console.log(JSON.stringify({ ok: true, videoPath }));
+    console.log(JSON.stringify({ ok: true, shots }));
   } finally {
     await browser.close();
     server.close();

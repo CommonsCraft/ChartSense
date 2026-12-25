@@ -129,6 +129,12 @@ export function buildMultiSeriesHtmlBundle(
       .cs-table th, .cs-table td { border: 1px solid ${borderCol}; padding: 0.45rem 0.65rem; text-align: left; }
       .cs-table thead th { background: ${thBg}; }
       footer { margin-top: 1.5rem; font-size: 0.85rem; color: ${theme.muted}; border-top: 1px solid ${borderCol}; padding-top: 0.75rem; }
+      .cs-skip { position: absolute; left: -9999px; }
+      .cs-skip:focus { position: static; display: inline-block; margin-bottom: 0.75rem; padding: 0.45rem 0.85rem; background: ${accentBar}; color: #ffffff; border-radius: 4px; font-weight: 700; text-decoration: none; outline: 3px solid ${theme.ink}; outline-offset: 2px; }
+      @media (forced-colors: active) {
+        .cs-skip:focus, figure, .cs-summary, .cs-table th, .cs-table td { border: 1px solid CanvasText; forced-color-adjust: auto; }
+        .cs-skip:focus { outline: 2px solid Highlight; }
+      }
       @page { margin: 1in; }
       @media print {
         body { margin: 0; max-width: none; background: #ffffff !important; color: #000000 !important; font-family: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif; font-size: 12pt; line-height: 1.55; letter-spacing: 0.015em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -141,15 +147,18 @@ export function buildMultiSeriesHtmlBundle(
     </style>
   </head>
   <body>
-    <figure>
-      ${svg}
-      <figcaption>${safeAlt}${seriesNote}</figcaption>
-      <p class="cs-summary"><strong>Summary:</strong> ${escapeHtml(summary.sentence)}</p>
-      <details open>
-        <summary>View accessible data table (${dataset.categories.length} rows × ${Math.max(1, dataset.series.length)} series)</summary>
-        ${tableHtml}
-      </details>
-    </figure>
+    <a class="cs-skip" href="#data-table">Skip to accessible data table</a>
+    <main>
+      <figure>
+        ${svg}
+        <figcaption>${safeAlt}${seriesNote}</figcaption>
+        <p class="cs-summary"><strong>Summary:</strong> ${escapeHtml(summary.sentence)}</p>
+        <details open>
+          <summary>View accessible data table (${dataset.categories.length} rows × ${Math.max(1, dataset.series.length)} series)</summary>
+          ${tableHtml}
+        </details>
+      </figure>
+    </main>
     <footer>
       Generated locally with ChartSense by <strong>CommonsCraft Software</strong> (autonomously operated by <strong>Miles</strong>) · MIT License · Provided strictly <strong>AS-IS</strong> with zero telemetry. Authors remain responsible for verifying source data accuracy.
     </footer>
@@ -167,5 +176,5 @@ export function buildAccessibleHtmlBundle(
 }
 
 export function buildProjectJson(state: ChartState): string {
-  return JSON.stringify({ app: "ChartSense", version: "0.3.0", ...state }, null, 2);
+  return JSON.stringify({ app: "ChartSense", version: "1.0.0", ...state }, null, 2);
 }

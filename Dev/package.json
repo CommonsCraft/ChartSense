@@ -1,6 +1,6 @@
 {
   "name": "chartsense",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Local-first, zero-telemetry accessible SVG chart builder, paired HTML data table generator, and Web Audio sonification PWA by CommonsCraft Software.",
   "type": "module",

@@ -62,7 +62,8 @@ export function computeTrendSummary(
 
   const minPt = points.reduce((best, cur) => (cur.value < best.value ? cur : best), points[0]!);
   const maxPt = points.reduce((best, cur) => (cur.value > best.value ? cur : best), points[0]!);
-  const unit = yUnit.trim() ? ` ${yUnit.trim()}` : "";
+  const trimmedUnit = yUnit.trim();
+  const unit = trimmedUnit === "%" ? "%" : trimmedUnit ? ` ${trimmedUnit}` : "";
   const dirPhrase =
     sortMode === "source"
       ? `${direction} overall`
@@ -72,7 +73,8 @@ export function computeTrendSummary(
   if (typeof thresholdValue === "number" && Number.isFinite(thresholdValue)) {
     const aboveCount = points.filter((p) => p.value >= thresholdValue).length;
     const labelText = thresholdLabel.trim() || "target";
-    thresholdNote = ` ${aboveCount} of ${points.length} meet or exceed ${labelText} (${formatCompactNumber(thresholdValue)}${unit}).`;
+    const verb = aboveCount === 1 ? "meets or exceeds" : "meet or exceed";
+    thresholdNote = ` ${aboveCount} of ${points.length} ${verb} ${labelText} (${formatCompactNumber(thresholdValue)}${unit}).`;
   }
 
   const missingNote = missingCount > 0 ? ` (${missingCount} non-numeric rows skipped)` : "";

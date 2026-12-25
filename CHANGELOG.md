@@ -4,6 +4,17 @@ All notable changes to ChartSense are documented in this file.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-25
+
+### Added
+- Expanded civic template library from 4 to 8 datasets (adding **Bus Route On-Time Performance**, **Municipal Tap Water Lead Sampling**, **Neighborhood Food Pantry Distribution**, and **Intersection Curb Ramp Compliance**).
+- Batch CLI directory processing (`Dev/cli/chartsense_batch.py`) via `--batch-dir`, `--out-dir`, `--with-wav`, and `--auto-alt`, generating per-file SVG, WCAG HTML, optional PCM WAV stems, `batch_report.json`, and an accessible `index.html` manifest.
+- 8th WCAG 2.2 AA preflight check (`wcag-labels`: unique case-insensitive category labels and zero skipped non-numeric rows) in both browser and Python CLI (`--audit --strict` now runs 7 checks including `wcag-audio` and `wcag-labels`).
+- Accessibility hardening across the workbench and exported HTML bundles: `<main>` landmark, skip-to-table link (`#data-table`), `@media (forced-colors: active)`, and `@media (prefers-reduced-motion: reduce)`.
+
+### Fixed
+- Clamped SVG threshold pill X coordinate (`Math.max(PAD_L + 4, ...)`) in both TypeScript and Python renderers so long target labels never overlap the Y-axis.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

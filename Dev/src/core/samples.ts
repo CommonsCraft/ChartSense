@@ -107,6 +107,92 @@ export const SAMPLE_DATASETS: readonly SampleDataset[] = [
       "52,93,Willow Walk",
       "61,89,Botanic Trail"
     ].join("\n")
+  },
+  {
+    id: "transit-ontime",
+    name: "Bus Route On-Time Performance (Multi-Line + Target)",
+    chartType: "line",
+    title: "Quarterly Bus Route On-Time Performance",
+    altSummary:
+      "Multi-line chart tracking on-time percentages for three bus routes from 2025 Q1 to 2026 Q2 against a 90 percent reliability target.",
+    xUnit: "Quarter",
+    yUnit: "%",
+    extraYCols: [2, 3],
+    thresholdValue: 90,
+    thresholdLabel: "Reliability Standard",
+    csv: [
+      "Quarter,Route 12 Crosstown,Route 24 Riverfront,Route 40 Express",
+      "2025 Q1,82.4,78.1,88.5",
+      "2025 Q2,84.0,80.6,89.8",
+      "2025 Q3,86.5,83.2,91.0",
+      "2025 Q4,87.2,84.9,90.4",
+      "2026 Q1,89.6,86.8,92.3",
+      "2026 Q2,91.8,88.4,93.7"
+    ].join("\n")
+  },
+  {
+    id: "water-quality",
+    name: "Municipal Tap Water Lead Sampling (Bar + Action Level)",
+    chartType: "bar",
+    title: "Municipal Tap Water 90th-Percentile Lead Sampling",
+    altSummary:
+      "Bar chart showing tap water lead sampling results across six city districts, all well below the 15 ppb federal action level.",
+    xUnit: "District",
+    yUnit: "ppb",
+    thresholdValue: 15,
+    thresholdLabel: "EPA Action Level",
+    csv: [
+      "District,Lead ppb",
+      "North Ward,2.1",
+      "Riverbend,3.8",
+      "Eastside,4.2",
+      "Midtown,6.4",
+      "South Park,2.9",
+      "West Hill,5.1"
+    ].join("\n")
+  },
+  {
+    id: "food-pantry",
+    name: "Neighborhood Food Pantry Households Served (Grouped Bar)",
+    chartType: "bar",
+    title: "Second-Half Food Pantry Distribution by Program",
+    altSummary:
+      "Grouped bar chart comparing households served each month across produce boxes, shelf-stable kits, and senior home deliveries from July to December.",
+    xUnit: "Month",
+    yUnit: "Households",
+    extraYCols: [2, 3],
+    csv: [
+      "Month,Produce Boxes,Shelf-Stable Kits,Senior Deliveries",
+      "Jul,340,290,115",
+      "Aug,365,305,122",
+      "Sep,390,320,128",
+      "Oct,430,355,140",
+      "Nov,510,425,162",
+      "Dec,545,460,174"
+    ].join("\n")
+  },
+  {
+    id: "curb-ramps",
+    name: "Intersection Curb Ramp Compliance vs Foot Traffic (Scatter)",
+    chartType: "scatter",
+    title: "Curb Ramp Compliance vs Daily Foot Traffic",
+    altSummary:
+      "Scatter plot comparing ADA curb ramp compliance percentages against daily pedestrian traffic across eight corridors with an 85 percent priority goal.",
+    xUnit: "Daily Pedestrians (100s)",
+    yUnit: "Compliant %",
+    thresholdValue: 85,
+    thresholdLabel: "ADA Priority Goal",
+    csv: [
+      "Pedestrians100s,CompliantPct,Corridor",
+      "12,72,Oak St",
+      "18,76,Linden Ave",
+      "25,81,Station Rd",
+      "34,84,Pine Blvd",
+      "42,88,Market Sq",
+      "51,92,Library Walk",
+      "63,95,Civic Center",
+      "74,97,Main St Core"
+    ].join("\n")
   }
 ];
 

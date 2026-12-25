@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # @module: chartsense.cli.chartsense_cli
 # @purpose: Zero-dependency cross-platform CSV/TSV/JSON to themed multi-series accessible SVG + WCAG HTML CLI.
-# @depends-on: argparse, json, math, pathlib, sys, dataclasses, chartsense_audio, chartsense_loader, chartsense_render
+# @depends-on: argparse, json, math, pathlib, sys, dataclasses, chartsense_audio, chartsense_batch, chartsense_loader, chartsense_render
 # @exports: MAX_ROWS, MAX_SERIES, parse_numeric, load_points, load_multi_series, compute_summary, build_svg, build_html, evaluate_audit, main
-"""Zero-telemetry ChartSense CLI v0.3.0 for Windows and Linux."""
+"""Zero-telemetry ChartSense CLI v1.0.0 for Windows and Linux."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from chartsense_audio import write_sonification_wav
+from chartsense_batch import run_batch_directory
 from chartsense_loader import (
     MAX_ROWS,
     MAX_SERIES,
@@ -80,7 +81,8 @@ def compute_summary(
         if delta > span * 0.08
         else ("falling" if delta < -span * 0.08 else "steady")
     )
-    unit = f" {y_unit.strip()}" if y_unit.strip() else ""
+    trimmed_unit = y_unit.strip()
+    unit = "%" if trimmed_unit == "%" else (f" {trimmed_unit}" if trimmed_unit else "")
     dir_phrase = (
         f"{direction} overall"
         if sort_mode == "source"
@@ -90,7 +92,10 @@ def compute_summary(
     if threshold is not None and math.isfinite(threshold):
         above = sum(1 for p in points if p.value >= threshold)
         label_txt = threshold_label.strip() or "target"
-        threshold_note = f" {above} of {len(points)} meet or exceed {label_txt} ({threshold:g}{unit})."
+        verb = "meets or exceeds" if above == 1 else "meet or exceed"
+        threshold_note = (
+            f" {above} of {len(points)} {verb} {label_txt} ({threshold:g}{unit})."
+        )
     sentence = (
         f"{len(points)} data points ({dir_phrase}): low {low:g}{unit}, "
         f"high {high:g}{unit}, mean {mean:.2f}{unit}.{threshold_note}"
@@ -152,8 +157,11 @@ def evaluate_audit(
     y_unit: str,
     theme_id: str = "light",
     series_count: int = 1,
+    missing_count: int = 0,
+    min_hz: float = 220.0,
+    max_hz: float = 880.0,
 ) -> dict[str, Any]:
-    """Run strict WCAG metadata, row presence, and active theme contrast checks."""
+    """Run strict WCAG metadata, label hygiene, contrast, and audio range checks."""
     theme = THEME_SPECS.get(theme_id, THEME_SPECS["light"])
     min_sw = min(
         contrast_ratio(theme["swatches"][i % 5], theme["bg"])
@@ -161,6 +169,11 @@ def evaluate_audit(
     )
     ink_ratio = contrast_ratio(theme["ink"], theme["bg"])
     threshold_ratio = contrast_ratio(theme["threshold"], theme["bg"])
+    normalized_labels = [p.label.strip().lower() for p in points]
+    unique_labels = len(points) > 0 and len(set(normalized_labels)) == len(
+        normalized_labels
+    )
+    audio_ok = 110.0 <= min_hz < max_hz <= 1760.0
     checks = [
         {"id": "wcag-title", "passed": len(title.strip()) >= 3},
         {"id": "wcag-alt", "passed": len(alt.strip()) >= 16},
@@ -170,6 +183,8 @@ def evaluate_audit(
             "id": "wcag-contrast",
             "passed": min_sw >= 3.0 and ink_ratio >= 4.5 and threshold_ratio >= 4.5,
         },
+        {"id": "wcag-audio", "passed": audio_ok and len(points) > 0},
+        {"id": "wcag-labels", "passed": unique_labels and missing_count == 0},
     ]
     passed = sum(1 for c in checks if c["passed"])
     return {
@@ -195,7 +210,28 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         description="ChartSense zero-telemetry accessible chart CLI"
     )
     parser.add_argument(
-        "input_file", type=Path, help="Path to .csv, .tsv, or .chartsense.json"
+        "input_file",
+        nargs="?",
+        type=Path,
+        default=None,
+        help="Path to .csv, .tsv, or .chartsense.json",
+    )
+    parser.add_argument(
+        "--batch-dir",
+        type=Path,
+        default=None,
+        help="Process CSV, TSV, and .chartsense.json files in dir",
+    )
+    parser.add_argument(
+        "--out-dir", type=Path, default=None, help="Output directory for --batch-dir"
+    )
+    parser.add_argument(
+        "--with-wav", action="store_true", help="Emit PCM WAV stems in batch mode"
+    )
+    parser.add_argument(
+        "--auto-alt",
+        action="store_true",
+        help="Populate missing alt summaries from trend text in batch mode",
     )
     parser.add_argument("--type", choices=("bar", "line", "scatter"), default="")
     parser.add_argument("--title", default="")
@@ -229,6 +265,7 @@ def _resolve_cli_options(
     headers: list[str],
     series_list: list[CliSeries],
     meta: dict[str, Any],
+    fallback_stem: str = "",
 ) -> dict[str, Any]:
     meta_threshold = meta.get("thresholdValue")
     threshold = (
@@ -244,11 +281,14 @@ def _resolve_cli_options(
     sonify_meta = (
         meta.get("_sonify", {}) if isinstance(meta.get("_sonify"), dict) else {}
     )
+    default_title = fallback_stem or (
+        args.input_file.stem if args.input_file else "Chart"
+    )
     return {
         "eff_sort": str(meta.get("_effectiveSort", args.sort)),
         "chart_type": args.type or str(meta.get("chartType", "bar")),
         "theme_id": args.theme or str(meta.get("theme", "light")),
-        "title": args.title or str(meta.get("title", args.input_file.stem)),
+        "title": args.title or str(meta.get("title", default_title)),
         "alt": args.alt or str(meta.get("altSummary", "")),
         "x_unit": args.x_unit
         or str(
@@ -279,14 +319,41 @@ def _resolve_cli_options(
     }
 
 
+def _run_batch_arg_mode(args: argparse.Namespace, y_cols: list[int] | None) -> int:
+    if args.out_dir is None:
+        print("Error: --batch-dir requires --out-dir.", file=sys.stderr)
+        return 2
+    report, code = run_batch_directory(
+        batch_dir=args.batch_dir,
+        out_dir=args.out_dir,
+        resolve_opts=_resolve_cli_options,
+        compute_summary_fn=compute_summary,
+        evaluate_audit_fn=evaluate_audit,
+        args=args,
+        y_cols=y_cols,
+    )
+    print(
+        json.dumps(report, indent=2)
+        if args.json
+        else f"ChartSense Batch CLI: {report['fileCount']} file(s) -> {report['passedFiles']} passed, {report['failedFiles']} flagged"
+    )
+    return code
+
+
 def main(argv: list[str] | None = None) -> int:
-    """CLI entrypoint returning 0 on success or 1 when --strict audit fails."""
+    """CLI entrypoint returning 0 on success or 1 when arguments or --strict audit fail."""
     args = _build_arg_parser().parse_args(argv)
     y_cols = _parse_y_cols(args.y_cols, args.y_col)
+    if args.batch_dir is not None:
+        return _run_batch_arg_mode(args, y_cols)
+    if args.input_file is None:
+        print("Error: provide an input file or --batch-dir.", file=sys.stderr)
+        return 2
+
     headers, categories, series_list, meta = load_multi_series(
         args.input_file, args.x_col, y_cols, args.sort
     )
-    opts = _resolve_cli_options(args, headers, series_list, meta)
+    opts = _resolve_cli_options(args, headers, series_list, meta, args.input_file.stem)
     primary_pts = series_list[0].points if series_list else []
 
     summary = compute_summary(
@@ -344,6 +411,9 @@ def main(argv: list[str] | None = None) -> int:
         opts["y_unit"],
         opts["theme_id"],
         len(series_list),
+        int(meta.get("_missingCount", 0)),
+        opts["min_hz"],
+        opts["max_hz"],
     )
     report = {
         "points": len(primary_pts),
